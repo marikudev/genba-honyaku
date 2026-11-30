@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Noto_Sans_Myanmar } from "next/font/google";
 import type { ReactNode } from "react";
 
+import { DeviceGate } from "@/components/DeviceGate";
 import { MockBadge } from "@/components/MockBadge";
 import { ja } from "@/lib/i18n/ja";
 
@@ -47,7 +48,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             above the translate button, and the gate carries it
             inside its consent box. */}
         {process.env.LLM_MODE === "mock" ? <MockBadge /> : null}
-        <main className="flex min-h-0 flex-1 flex-col">{children}</main>
+        <main className="flex min-h-0 flex-1 flex-col">
+          <DeviceGate>{children}</DeviceGate>
+        </main>
       </body>
     </html>
   );

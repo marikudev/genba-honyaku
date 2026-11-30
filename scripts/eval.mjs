@@ -7,8 +7,8 @@
 // (BYOK, : the app has no shared key anymore). It is a
 // manual tool only: never wire it into CI, a cron, or a build step,
 // and only run it when the operator has explicitly decided to spend
-// the credit (PRD section 16, M6). Cost is roughly US$0.0001 per
-// request with the paid Gemma model.
+// the credit (PRD section 14). Cost is roughly US$0.0001 per
+// request with a paid model.
 //
 // Usage (PowerShell, from the project folder):
 //   $env:OPENROUTER_API_KEY = "<your own OpenRouter API key>"
@@ -22,9 +22,9 @@
 //                  cookie but without the gate.
 //   EVAL_BASE_URL default http://localhost:3000 — a local dev server
 //                  or the production URL.
-//   EVAL_MODEL default google/gemma-4-31b-it (the default paid
-//                  model). openai/gpt-6-luna (paid, second
-//                  choice) also works.
+//   EVAL_MODEL default particle-ai/particle-1 (the server
+//                  fallback model). Any other allowlisted model
+//                  id also works.
 //
 // Options:
 //   --limit N evaluate at most N sentences (default: all)
@@ -49,7 +49,7 @@ const baseUrl = (process.env.EVAL_BASE_URL ?? "http://localhost:3000").replace(
   /\/$/,
   "",
 );
-const model = process.env.EVAL_MODEL ?? "google/gemma-4-31b-it";
+const model = process.env.EVAL_MODEL ?? "openai/gpt-6-luna";
 const apiKey = process.env.OPENROUTER_API_KEY ?? "";
 
 function parseArgs(argv) {

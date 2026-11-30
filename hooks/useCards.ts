@@ -3,20 +3,23 @@
 import { useEffect, useState } from "react";
 
 import {
+  addCard,
   cardsFromStorageEvent,
-  clearCard,
+  createCardId,
   createEmptyCards,
   getCard,
   isSameSource,
   loadCards,
-  saveCard,
+  MAX_CARDS,
+  removeCard,
   storeCards,
+  updateCard,
   type CardData,
   type CardSource,
 } from "@/lib/cards";
 import type { LanguageCode } from "@/lib/languages";
 
-// useCards — the 20 preparation cards and their persistence.
+// useCards — the preparation card list and its persistence.
 //
 // Extracted from app/page.tsx in the refactor; the
 // behaviour is unchanged.
@@ -25,7 +28,8 @@ import type { LanguageCode } from "@/lib/languages";
 // morning's preparations survive the tab being closed — the
 // whole point of preparing chourei materials the evening before.
 // This hook owns:
-//   - cards: the in-memory copy of the 20 slots (null = empty).
+//   - cards: the in-memory copy of the card list (the
+//     operator's own cards, in the operator's order).
 //   - storageError: true when a write failed (e.g. quota), shown
 //     as a banner by the page; the in-memory state still updated
 //     so the operator does not lose sight of their work.
@@ -36,7 +40,7 @@ import type { LanguageCode } from "@/lib/languages";
 //     active card — guarded so a translation can only ever land
 //     on the card whose own sentence produced it.
 export function useCards() {
-  const [cards, setCards] = useState<(CardData | null)[]>(createEmptyCards);
+  const [cards, setCards] = useState<CardData[]>(createEmptyCards);
   const [storageError, setStorageError] = useState(false);
   const [ready, setReady] = useState(false);
 
@@ -66,7 +70,7 @@ export function useCards() {
     if (!ready) {
       return;
     }
-    const applyExternal = (next: (CardData | null)[]) => {
+    const applyExternal = (next: CardData[]) => {
       setCards((prev) =>
         JSON.stringify(prev) === JSON.stringify(next) ? prev : next,
       );
@@ -98,22 +102,37 @@ export function useCards() {
   // Shared tail of every mutation: swap the in-memory slots,
   // then try to persist them, surfacing a failure as the banner
   // flag instead of throwing.
-  const commit = (next: (CardData | null)[]) => {
+  const commit = (next: CardData[]) => {
     setCards(next);
     setStorageError(!storeCards(window.localStorage, next));
   };
 
-  // Save (or overwrite) one slot with the given card data. The
-  // page computes the data — including which results, if any,
-  // may be carried — because that decision needs the editor and
-  // the last translation, which live outside this hook.
-  const saveAt = (slotIndex: number, data: CardData) => {
-    commit(saveCard(cards, slotIndex, data));
+  // Add a card to the end of the list. The id is minted
+  // here so every creation path (the add button, a first
+  // save) gives the card its identity exactly once; the
+  // created card is returned so the page can point the
+  // editor at it. The page computes the data — including
+  // which results, if any, may be carried — because that
+  // decision needs the editor and the last translation,
+  // which live outside this hook.
+  const addNew = (data: Omit<CardData, "id">): CardData | null => {
+    if (cards.length >= MAX_CARDS) {
+      return null;
+    }
+    const card: CardData = { ...data, id: createCardId() };
+    commit(addCard(cards, card));
+    return card;
   };
 
-  // Empty one slot.
-  const clearAt = (slotIndex: number) => {
-    commit(clearCard(cards, slotIndex));
+  // Save over the card with this id (an edit-save from the
+  // save dialog).
+  const updateExisting = (id: string, data: CardData) => {
+    commit(updateCard(cards, id, data));
+  };
+
+  // Delete one card from the list.
+  const removeById = (id: string) => {
+    commit(removeCard(cards, id));
   };
 
   // Write-back after a successful translation (called by the
@@ -128,14 +147,14 @@ export function useCards() {
   // refresh ONLY the languages already stored ; otherwise they replace them
   // wholesale.
   const writeBack = (
-    activeSlot: number | null,
+    activeCardId: string | null,
     source: CardSource,
     okTexts: Partial<Record<LanguageCode, string>>,
   ) => {
-    if (activeSlot === null) {
+    if (activeCardId === null) {
       return;
     }
-    const card = getCard(cards, activeSlot);
+    const card = getCard(cards, activeCardId);
     if (!card || !isSameSource(card, source)) {
       return;
     }
@@ -163,7 +182,15 @@ export function useCards() {
       results: sameSource ? { ...card.results, ...refreshed } : okTexts,
       translatedSource: source,
     };
-    commit(saveCard(cards, activeSlot, updated));
+    commit(updateCard(cards, card.id, updated));
+  };
+
+  // Import support (CHO-14): replace the whole set with the
+  // sanitized contents of an imported file, through the same
+  // commit path as every other mutation (so the write persists
+  // and other tabs pick it up from the storage event).
+  const replaceAll = (next: CardData[]) => {
+    commit(next);
   };
 
   // Session-delete support: forget every card (the page wipes the
@@ -173,5 +200,15 @@ export function useCards() {
     setStorageError(false);
   };
 
-  return { cards, storageError, ready, saveAt, clearAt, writeBack, reset };
+  return {
+    cards,
+    storageError,
+    ready,
+    addNew,
+    updateExisting,
+    removeById,
+    writeBack,
+    replaceAll,
+    reset,
+  };
 }

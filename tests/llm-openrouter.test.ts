@@ -28,7 +28,7 @@ function jsonResponse(body: unknown, status = 200, headers = {}) {
 function completionWith(content: string, finishReason = "stop") {
   return {
     id: "gen-test",
-    model: "google/gemma-4-31b-it",
+    model: "particle-ai/particle-1",
     provider: "TestProvider",
     choices: [
       {
@@ -43,7 +43,7 @@ function completionWith(content: string, finishReason = "stop") {
 function makeClient(timeoutMs?: number) {
   return new OpenRouterClient({
     apiKey: "test-key-not-a-real-secret",
-    model: "google/gemma-4-31b-it",
+    model: "openai/gpt-6-luna",
     timeoutMs,
   });
 }
@@ -69,7 +69,7 @@ describe("OpenRouterClient", () => {
       RequestInit,
     ];
     const sent = JSON.parse(init.body as string) as Record<string, unknown>;
-    expect(sent.model).toBe("google/gemma-4-31b-it");
+    expect(sent.model).toBe("openai/gpt-6-luna");
     expect(sent.temperature).toBe(0.1);
     expect(sent.max_tokens).toBe(4000);
     expect(sent.response_format).toEqual({ type: "json_object" });
@@ -316,10 +316,16 @@ describe("OpenRouterClient per-model policy", () => {
     return JSON.parse(init.body as string) as Record<string, unknown>;
   }
 
-  it("sends deny and no reasoning parameter for a paid model", async () => {
-    const sent = await sentBody("google/gemma-4-31b-it");
+  it("sends deny and no reasoning parameter for GPT-6 Luna", async () => {
+    const sent = await sentBody("openai/gpt-6-luna");
     expect(sent.provider).toEqual({ data_collection: "deny" });
     expect(sent).not.toHaveProperty("reasoning");
+  });
+
+  it("omits data_collection and caps reasoning at low for Particle-1 free", async () => {
+    const sent = await sentBody("particle-ai/particle-1:free");
+    expect(sent).not.toHaveProperty("provider");
+    expect(sent.reasoning).toEqual({ effort: "low" });
   });
 
   it("omits data_collection and disables reasoning for the free model", async () => {
@@ -352,7 +358,7 @@ describe("OpenRouterClient per-model policy", () => {
       ),
     ).rejects.toMatchObject({ code: "model_unavailable" });
     await expect(
-      clientFor("google/gemma-4-31b-it").translate(policyRequest),
+      clientFor("openai/gpt-6-luna").translate(policyRequest),
     ).rejects.toMatchObject({ code: "llm_failed" });
   });
 });
@@ -392,7 +398,7 @@ describe("OpenRouterClient shared prompt for every model", () => {
     // No model gets a prompt addendum: the system content is
     // the shared prompt exactly, for every model.
     for (const model of [
-      "google/gemma-4-31b-it",
+      "particle-ai/particle-1:free",
       "openai/gpt-6-luna",
       "nvidia/nemotron-3-ultra-550b-a55b:free",
     ]) {

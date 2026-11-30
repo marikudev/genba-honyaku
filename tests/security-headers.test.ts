@@ -17,6 +17,18 @@ describe("security headers (next.config)", () => {
     expect(headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(headers.get("Referrer-Policy")).toBe("no-referrer");
     expect(headers.get("Permissions-Policy")).toContain("camera=()");
+    // The microphone is open to the site itself (Mendan voice
+    // input) and to no one else; the rest stay fully closed.
+    expect(headers.get("Permissions-Policy")).toContain(
+      "microphone=(self)",
+    );
+    expect(headers.get("Permissions-Policy")).not.toContain(
+      "microphone=()",
+    );
+    expect(headers.get("Permissions-Policy")).toContain(
+      "geolocation=()",
+    );
+    expect(headers.get("Permissions-Policy")).toContain("payment=()");
     expect(headers.get("Strict-Transport-Security")).toContain(
       "max-age=63072000",
     );

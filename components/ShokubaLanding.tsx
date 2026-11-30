@@ -4,9 +4,9 @@ import { ja } from "@/lib/i18n/ja";
 // to visitors who have no stored key yet (AccessGate owns the
 // transition and the stored-key skip: a browser that already
 // holds a key never sees this screen). It introduces the
-// umbrella product and its two products — 朝礼コネクト with its
-// established benefit list, and 面談コネクト marked as upcoming
-// — over the hero illustration: a fixed full-viewport layer with
+// umbrella product and its three products — 朝礼, 教育, then
+// 面談 marked as upcoming — closing with the privacy-by-design
+// note, over the hero illustration: a fixed full-viewport layer with
 // no veil, no blur and no card, the copy transparent at the
 // right edge in light text, helped only by a soft dark gradient
 // from the right edge. On narrow screens the column takes the
@@ -40,40 +40,45 @@ export function ShokubaLanding({ onStart }: ShokubaLandingProps) {
           <h1 className="text-3xl font-bold text-shadow-md sm:text-4xl">
             {ja.shokubaTitle}
           </h1>
-          <p className="leading-relaxed text-neutral-100 text-shadow-sm">
+          <p className="leading-relaxed text-paper text-shadow-sm">
             {ja.shokubaLead}
           </p>
         </div>
 
         <div className="flex flex-col gap-2">
           <h2 className="text-xl font-bold text-shadow-sm">{ja.appTitle}</h2>
-          <p className="text-sm leading-relaxed text-neutral-200">
+          <p className="text-sm leading-relaxed text-paper">
             {ja.choureiTagline}
           </p>
+          <div className="border-t border-white/25 py-4">
+            <h2 className="text-xl font-bold text-shadow-sm">
+              {ja.kyouikuName}
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-paper">
+              {ja.kyouikuTagline}
+            </p>
+          </div>
+          <div className="border-t border-white/25 py-4">
+            <h2 className="text-xl font-bold text-shadow-sm">
+              {ja.mendanName}
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-paper">
+              {ja.mendanTagline}
+            </p>
+          </div>
           {ja.homeFeatures.map((feature) => (
             <div
               key={feature.title}
-              className="border-t border-white/25 py-4 first:border-t-0 first:pt-0"
+              className="border-t border-white/25 py-4"
             >
               <h3 className="font-semibold text-shadow-sm">
                 {feature.title}
               </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-neutral-200">
+              <p className="mt-1.5 text-sm leading-relaxed text-paper">
                 {feature.text}
               </p>
             </div>
           ))}
-          <div className="border-t border-white/25 py-4">
-            <h2 className="flex items-center gap-2 text-xl font-bold text-shadow-sm">
-              {ja.mendanName}
-              <span className="rounded bg-white px-2 py-0.5 text-xs font-semibold text-neutral-900">
-                {ja.mendanComingLabel}
-              </span>
-            </h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-neutral-200">
-              {ja.mendanTagline}
-            </p>
-          </div>
         </div>
 
         {/* Bottom row :
@@ -84,8 +89,8 @@ export function ShokubaLanding({ onStart }: ShokubaLandingProps) {
             users). */}
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2.5">
-            {/* Vertical logo rotator : the three providers whose models power
-                the app — OpenAI, Google, NVIDIA, in that order —
+            {/* Vertical logo rotator : the providers whose models power
+                the app — OpenAI and NVIDIA —
                 slide up one at a time, each shown for 1.8 seconds,
                 inside a fixed transparent window — no box, no
                 border: the wordmarks are the all-white variants
@@ -101,17 +106,15 @@ export function ShokubaLanding({ onStart }: ShokubaLandingProps) {
               className="h-9 w-[132px] shrink-0 overflow-hidden"
             >
               <div className="logo-rotator-track flex flex-col">
-                {/* Per-logo heights : the three
+                {/* Per-logo heights : the two
                     wordmark files pad their letterforms very
-                    differently inside their viewBoxes (Google's
-                    letters fill only about half its height,
-                    NVIDIA's about two thirds), so one shared
-                    height made Google and OpenAI look smaller
+                    differently inside their viewBoxes (NVIDIA's
+                    letters fill about two thirds of its height),
+                    so one shared height made OpenAI look smaller
                     than NVIDIA. Each logo gets the height that
                     puts its LETTERS at the same size. */}
                 {[
                   { src: "/logos/openai-logo.svg", cls: "h-[26px]" },
-                  { src: "/logos/google-logo.svg", cls: "h-[30px]" },
                   { src: "/logos/nvidia-logo.svg", cls: "h-[22px]" },
                   { src: "/logos/openai-logo.svg", cls: "h-[26px]" },
                 ].map((logo, index) => (
@@ -136,7 +139,7 @@ export function ShokubaLanding({ onStart }: ShokubaLandingProps) {
           <button
             type="button"
             onClick={onStart}
-            className="start-button-pulse ml-auto mr-16 rounded bg-white px-6 py-3 text-base font-semibold text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="start-button-pulse ml-auto mr-16 rounded bg-white px-6 py-3 text-base font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             {ja.homeStartButton}
           </button>

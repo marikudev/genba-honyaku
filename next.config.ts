@@ -30,8 +30,12 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "no-referrer" },
   {
+    // The microphone is allowed for the site itself only:
+    // Mendan's voice input (Web Speech API) needs it, and an
+    // empty allowlist would block the site's own pages too.
+    // Camera, geolocation and payment stay fully closed.
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), payment=()",
+    value: "camera=(), microphone=(self), geolocation=(), payment=()",
   },
   {
     key: "Strict-Transport-Security",

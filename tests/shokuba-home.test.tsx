@@ -16,7 +16,7 @@ describe("ShokubaHomePage — product choice after the shared gate", () => {
     window.localStorage.clear();
   });
 
-  it("offers both products once the gate is passed", async () => {
+  it("offers the three products once the gate is passed", async () => {
     storeAck(window.sessionStorage, {
       acknowledgedAt: "2025-06-01T00:00:00.000Z",
     });
@@ -28,14 +28,20 @@ describe("ShokubaHomePage — product choice after the shared gate", () => {
     expect(screen.getByText(ja.productHomeLead)).toBeInTheDocument();
 
     const openLinks = screen.getAllByRole("link", { name: ja.openButton });
-    expect(openLinks).toHaveLength(2);
+    expect(openLinks).toHaveLength(3);
     expect(openLinks[0]).toHaveAttribute("href", "/chourei");
-    expect(openLinks[1]).toHaveAttribute("href", "/mendan");
+    expect(openLinks[1]).toHaveAttribute("href", "/kyouiku");
+    expect(openLinks[2]).toHaveAttribute("href", "/mendan");
     expect(screen.getByText(ja.choureiTagline)).toBeInTheDocument();
 
     expect(screen.getByText(ja.mendanName)).toBeInTheDocument();
-    expect(screen.getByText(ja.mendanComingLabel)).toBeInTheDocument();
     expect(screen.getByText(ja.mendanTagline)).toBeInTheDocument();
+
+    // All three products are active with their own workspaces;
+    // no coming label remains anywhere on the home.
+    expect(screen.getByText(ja.kyouikuName)).toBeInTheDocument();
+    expect(screen.getByText(ja.kyouikuTagline)).toBeInTheDocument();
+    expect(screen.queryByText(ja.mendanComingLabel)).toBeNull();
 
     expect(
       screen.getByRole("button", { name: ja.deleteSessionButton }),

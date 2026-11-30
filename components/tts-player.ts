@@ -1,5 +1,4 @@
-import type { LanguageCode } from "@/lib/languages";
-import { pickVoice, speechLocale, splitSpeechChunks } from "@/lib/tts";
+import { pickVoice, speechLocale, splitSpeechChunks, type SpeechCode } from "@/lib/tts";
 
 // Shared browser speech player. One module-level player for
 // the whole page, so only one panel can speak at a time: starting a
@@ -18,7 +17,7 @@ export function speechSupported(): boolean {
 
 // --- Which panel is speaking -------------------------------------------
 
-let speakingCode: LanguageCode | null = null;
+let speakingCode: SpeechCode | null = null;
 // Incremented on every start and stop, so the handlers of an
 // utterance that was cancelled or replaced can tell they are stale
 // and must not clear a newer session's state.
@@ -38,7 +37,7 @@ export function subscribeSpeaking(listener: () => void): () => void {
   };
 }
 
-export function getSpeakingCode(): LanguageCode | null {
+export function getSpeakingCode(): SpeechCode | null {
   return speakingCode;
 }
 
@@ -54,7 +53,7 @@ export function stopSpeaking(): void {
 }
 
 export function speakText(
-  code: LanguageCode,
+  code: SpeechCode,
   text: string,
   voices: readonly SpeechSynthesisVoice[],
 ): boolean {

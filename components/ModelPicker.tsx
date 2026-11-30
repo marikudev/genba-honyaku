@@ -3,14 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 
 import { ja } from "@/lib/i18n/ja";
-import { LLM_MODELS, type LlmModelOption } from "@/lib/models";
+import {
+  LLM_MODELS,
+  modelsForProduct,
+  type LlmModelOption,
+  type ProductId,
+} from "@/lib/models";
 
-// Rich model picker, ):
-// replaces the plain <select> with an OpenRouter-style list — each
+// Rich model picker: an OpenRouter-style list — each
 // model shows its provider's logo, a friendly name (the slug stays
-// as small print), and badges （有料/無料， plus 割安 and おすすめ for
-// Gemma 4), and GPT-6 Luna carries a one-line note explaining what
-// it offers over Gemma 4 for its higher price. The picker is a
+// as small print), and badges （有料/無料， plus 割安 for Particle-1
+// and おすすめ for GPT-6 Luna), and GPT-6 Luna carries a one-line
+// note explaining what it offers over Particle-1 for its higher
+// price. The picker lists only its own product's models
+// (modelsForProduct). The picker is a
 // listbox: the button shows the current choice (or the "choose a
 // model" prompt while nothing is selected — the standing rule that
 // no model is preselected, so no cost can occur by accident), and
@@ -19,9 +25,8 @@ import { LLM_MODELS, type LlmModelOption } from "@/lib/models";
 // languages, 翻訳済み re-arming on a model switch) reads the same
 // selected id as before; only the choice widget changed.
 //
-// The provider logos are official SVG files (public/logos/,
-// replacing the hand-drawn approximations this component started
-// with). File names follow one pattern — <provider>-icon.svg.
+// The provider logos are SVG files in public/logos/. File
+// names follow one pattern — <provider>-icon.svg.
 function ProviderLogo({ option }: { option: LlmModelOption }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -29,7 +34,7 @@ function ProviderLogo({ option }: { option: LlmModelOption }) {
       src={`/logos/${option.icon ?? option.provider}-icon.svg`}
       alt=""
       aria-hidden="true"
-      className="h-6 w-6 shrink-0 object-contain"
+      className="h-5 w-5 shrink-0 object-contain"
     />
   );
 }
@@ -42,11 +47,6 @@ function ModelChips({ option }: { option: LlmModelOption }) {
       <span className="rounded-full border border-mist px-1.5 py-px text-[11px] font-semibold text-graphite">
         {option.paid ? ja.modelChipPaid : ja.modelChipFree}
       </span>
-      {option.reasoning ? (
-        <span className="rounded-full border border-mist px-1.5 py-px text-[11px] font-semibold text-graphite">
-          {ja.modelChipReasoning}
-        </span>
-      ) : null}
       {option.value ? (
         <span className="rounded-full border border-mist px-1.5 py-px text-[11px] font-semibold text-graphite">
           {ja.modelChipValue}
@@ -70,6 +70,9 @@ interface ModelPickerProps {
   // render disabled and cannot be chosen by mouse or keyboard.
   // The page owns the state and shows the explaining banner.
   paidDisabled?: boolean;
+  // The product this picker serves; only that product's models
+  // are listed. The lineup is per product (lib/models.ts).
+  product?: ProductId;
 }
 
 export function ModelPicker({
@@ -77,7 +80,9 @@ export function ModelPicker({
   value,
   onChange,
   paidDisabled = false,
+  product = "chourei",
 }: ModelPickerProps) {
+  const options = modelsForProduct(product);
   const [open, setOpen] = useState(false);
   // The keyboard-highlighted option while the list is open.
   const [activeIndex, setActiveIndex] = useState(0);
@@ -118,7 +123,7 @@ export function ModelPicker({
   // Opening the list highlights the current choice (or the first
   // model), so keyboard navigation starts where the operator is.
   const openList = () => {
-    const currentIndex = LLM_MODELS.findIndex((option) => option.id === value);
+    const currentIndex = options.findIndex((option) => option.id === value);
     setActiveIndex(currentIndex >= 0 ? currentIndex : 0);
     setOpen(true);
   };
@@ -136,13 +141,13 @@ export function ModelPicker({
   const handleListKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setActiveIndex((index) => Math.min(index + 1, LLM_MODELS.length - 1));
+      setActiveIndex((index) => Math.min(index + 1, options.length - 1));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setActiveIndex((index) => Math.max(index - 1, 0));
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      choose(LLM_MODELS[activeIndex]);
+      choose(options[activeIndex]);
     } else if (event.key === "Escape" || event.key === "Tab") {
       setOpen(false);
     }
@@ -172,7 +177,7 @@ export function ModelPicker({
             }
           }
         }}
-        className="flex w-full items-center gap-2 rounded border border-mist bg-white px-2 py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-neutral-700"
+        className="flex min-h-9 w-full items-center gap-2 rounded border border-graphite bg-white px-2.5 text-left text-[13px]"
       >
         {selected ? (
           <>
@@ -183,13 +188,13 @@ export function ModelPicker({
             <ModelChips option={selected} />
           </>
         ) : (
-          <span className="min-w-0 flex-1 truncate text-neutral-500">
+          <span className="min-w-0 flex-1 truncate text-graphite">
             {ja.modelSelectPrompt}
           </span>
         )}
         <svg
           viewBox="0 0 24 24"
-          className="h-4 w-4 shrink-0 text-neutral-500"
+          className="h-4 w-4 shrink-0 text-graphite"
           aria-hidden="true"
         >
           <path
@@ -211,9 +216,9 @@ export function ModelPicker({
           tabIndex={-1}
           aria-activedescendant={optionId(activeIndex)}
           onKeyDown={handleListKeyDown}
-          className="absolute right-0 left-0 z-30 mt-1 min-w-[320px] rounded border border-mist bg-white py-1 shadow-lg focus-visible:outline-2 focus-visible:outline-neutral-700"
+          className="absolute right-0 left-0 z-30 mt-1 min-w-[320px] rounded border border-mist bg-white py-1 shadow-lg focus-visible:outline-2 focus-visible:outline-ink"
         >
-          {LLM_MODELS.map((option, index) => {
+          {options.map((option, index) => {
             const note = ja.modelPickerNotes[option.id];
             const optionDisabled = paidDisabled && option.paid;
             return (
@@ -230,7 +235,7 @@ export function ModelPicker({
                 onMouseEnter={() => {
                   setActiveIndex(index);
                 }}
-                className={`flex items-start gap-2.5 px-3 py-2 ${
+                className={`flex items-start gap-2 px-2.5 py-1.5 ${
                   optionDisabled
                     ? "cursor-not-allowed opacity-50"
                     : "cursor-pointer"
@@ -248,9 +253,9 @@ export function ModelPicker({
                       price-tier phrase) beside it in the same
                       small size. */}
                   <span className="flex flex-wrap items-baseline gap-x-1.5 text-[11px]">
-                    <span className="text-neutral-400">{option.id}</span>
+                    <span className="text-graphite">{option.id}</span>
                     {note ? (
-                      <span className="text-neutral-500">{note}</span>
+                      <span className="text-graphite">{note}</span>
                     ) : null}
                   </span>
                 </span>

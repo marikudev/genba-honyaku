@@ -8,7 +8,11 @@ import { isLlmModelId } from "@/lib/models";
 // here are pure or take a Storage object, so they can be unit tested
 // without a browser.
 
-export const CARD_COUNT = 20;
+// The card list is dynamic — cards are added and deleted
+// like the 教育 slides — with one safety cap: each card can
+// hold results in seven languages, so an unbounded list
+// could outgrow the browser's local storage quota.
+export const MAX_CARDS = 50;
 export const MAX_CARD_TITLE_LENGTH = 20;
 
 export const STORAGE_KEYS = {
@@ -27,6 +31,13 @@ export interface CardSource {
 }
 
 export interface CardData extends CardSource {
+  // A stable identity, assigned when the card is created
+  // and never changed afterwards. The editor's "active
+  // card" pointer, the sidebar selection, and drag-and-drop
+  // all refer to cards by id, so reordering or deleting a
+  // NEIGHBOURING card can never shift the pointer onto the
+  // wrong card (the way a list index would).
+  id: string;
   title: string;
   // Translation results by language code. M2 has no translation yet, so
   // results stay empty until M3/M4 fill them; the status logic already
@@ -37,12 +48,27 @@ export interface CardData extends CardSource {
   translatedSource: CardSource | null;
 }
 
-export type CardSlots = ReadonlyArray<CardData | null>;
+export type CardList = ReadonlyArray<CardData>;
 
 export type CardStatus = "empty" | "saved" | "translated" | "stale";
 
-export function createEmptyCards(): (CardData | null)[] {
-  return Array.from({ length: CARD_COUNT }, () => null);
+// A fresh card set is simply an empty list: cards exist
+// only because the operator added them.
+export function createEmptyCards(): CardData[] {
+  return [];
+}
+
+// Ids come from the platform's UUID generator; the
+// fallback (an old browser without it) combines the time
+// with a counter, which is unique enough for one browser's
+// local list.
+let cardIdCounter = 0;
+export function createCardId(): string {
+  cardIdCounter += 1;
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `card-${Date.now()}-${cardIdCounter}`;
 }
 
 export function hasResults(card: CardData): boolean {
@@ -66,8 +92,11 @@ export function isSameSource(a: CardSource, b: CardSource): boolean {
 // matches the source its stored results were translated from (only
 // possible for data saved by older builds; new saves are consistent
 // by construction — see handleSaveCard in app/page.tsx).
-export function deriveCardStatus(card: CardData | null): CardStatus {
-  if (!card) {
+export function deriveCardStatus(card: CardData): CardStatus {
+  // A just-added card — no text, no title, no results yet —
+  // reads as empty; everything else follows the same rules
+  // as before.
+  if (card.text === "" && card.title === "" && !hasResults(card)) {
     return "empty";
   }
   if (!hasResults(card)) {
@@ -79,27 +108,61 @@ export function deriveCardStatus(card: CardData | null): CardStatus {
   return "translated";
 }
 
-export function saveCard(
-  cards: CardSlots,
-  slotIndex: number,
+// Append a new card at the end of the list. At the cap
+// the list is returned unchanged — the sidebar disables
+// its add button there, so this is only a backstop.
+export function addCard(cards: CardList, data: CardData): CardData[] {
+  if (cards.length >= MAX_CARDS) {
+    return [...cards];
+  }
+  return [...cards, data];
+}
+
+// Replace the card with the same id (an edit-save). An
+// unknown id changes nothing.
+export function updateCard(
+  cards: CardList,
+  id: string,
   data: CardData,
-): (CardData | null)[] {
+): CardData[] {
+  return cards.map((card) => (card.id === id ? data : card));
+}
+
+// Remove one card from the list (the delete action).
+export function removeCard(cards: CardList, id: string): CardData[] {
+  return cards.filter((card) => card.id !== id);
+}
+
+// Reordering by drag and drop — the same insertion-index
+// pattern as the 教育 slide list (lib/decks reorderSlides):
+// the drop position is counted on the list BEFORE the
+// dragged card is taken out, and an insertion index past
+// the dragged card is lowered by one to correct for the
+// shift its removal causes.
+export function reorderCards(
+  cards: CardList,
+  fromIndex: number,
+  insertIndex: number,
+): CardData[] {
+  if (
+    fromIndex < 0 ||
+    fromIndex >= cards.length ||
+    insertIndex < 0 ||
+    insertIndex > cards.length ||
+    insertIndex === fromIndex ||
+    insertIndex === fromIndex + 1
+  ) {
+    return [...cards];
+  }
   const next = [...cards];
-  next[slotIndex] = data;
+  const [moved] = next.splice(fromIndex, 1);
+  const insertAt = insertIndex > fromIndex ? insertIndex - 1 : insertIndex;
+  next.splice(insertAt, 0, moved);
   return next;
 }
 
-export function clearCard(
-  cards: CardSlots,
-  slotIndex: number,
-): (CardData | null)[] {
-  const next = [...cards];
-  next[slotIndex] = null;
-  return next;
-}
-
-export function getCard(cards: CardSlots, slotIndex: number): CardData | null {
-  return cards[slotIndex] ?? null;
+export function getCard(cards: CardList, id: string): CardData | null {
+  return cards.find((card) => card.id === id) ?? null;
 }
 
 // the session draft holds the input draft, the active slot, and
@@ -127,22 +190,20 @@ export type PanelLangs = [
 export const DEFAULT_PANEL_LANGS: PanelLangs = ["", "", "", ""];
 
 export interface SessionDraft extends CardSource {
-  activeSlot: number | null;
+  // The card the editor is working on, by id (see CardData).
+  // Drafts stored by the fixed-slot build carried a slot
+  // NUMBER instead; that field is ignored on parse — the
+  // draft is per-tab session state, so the pointer simply
+  // starts unset once after the upgrade.
+  activeCardId: string | null;
   panelCount: PanelCount;
   panelLangs: PanelLangs;
   // The LLM model choice: an allowlisted id
   // from lib/models.ts — or "" when the operator has not chosen one
   // yet .
   model: string;
-  // The industry choice : "automotive" is the only
-  // working industry; "" means the operator has not chosen yet —
-  // the dropdown opens on 業種を選択 and every translate action
-  // stays disabled until a real industry is picked, exactly like
-  // the unselected model. Drafts stored by older builds carry no
-  // industry field and parse as "" (not chosen).
-  industry: string;
   // Display mode for the main screen: true hides the input
-  // column (model picker, source text, translate/save buttons)
+  // column (source text, translate/save buttons)
   // and leaves only the narrow card rail beside the panels, so
   // the big chourei monitor shows translations and card numbers
   // and nothing else. It is a per-tab draft preference like the
@@ -155,12 +216,11 @@ export const EMPTY_SESSION_DRAFT: SessionDraft = {
   text: "",
   division: "",
   topic: "",
-  activeSlot: null,
+  activeCardId: null,
   // Two panels by default .
   panelCount: 2,
   panelLangs: [...DEFAULT_PANEL_LANGS],
   model: "",
-  industry: "",
   sidebarHidden: false,
 };
 
@@ -189,7 +249,7 @@ function sanitizeSource(value: unknown): CardSource | null {
   };
 }
 
-function sanitizeCard(value: unknown): CardData | null {
+function sanitizeCard(value: unknown, makeId: () => string): CardData | null {
   if (!isRecord(value)) {
     return null;
   }
@@ -207,13 +267,31 @@ function sanitizeCard(value: unknown): CardData | null {
   }
   return {
     ...source,
+    // A card stored before ids existed (the fixed-slot
+    // build) has no id; it is given one here, once — the
+    // migrated list is what gets stored back, so the id is
+    // stable from then on.
+    id:
+      typeof value.id === "string" && value.id !== "" ? value.id : makeId(),
     title: asString(value.title),
     results,
     translatedSource: sanitizeSource(value.translatedSource),
   };
 }
 
-export function parseCards(raw: string | null): (CardData | null)[] {
+// Parse the stored card list. Two generations of data meet
+// here: the current list of card objects, and the old
+// fixed-slot array whose entries were card objects or null
+// (an empty slot). Nulls are dropped and the surviving
+// cards keep their order — that is the whole migration:
+// the first read of an old set turns it into a list, and
+// the next write stores the list shape. Duplicate ids
+// (a hand-edited file, a collision) are re-issued so every
+// card keeps a unique identity.
+export function parseCards(
+  raw: string | null,
+  makeId: () => string = createCardId,
+): CardData[] {
   if (!raw) {
     return createEmptyCards();
   }
@@ -222,9 +300,23 @@ export function parseCards(raw: string | null): (CardData | null)[] {
     if (!Array.isArray(parsed)) {
       return createEmptyCards();
     }
-    return Array.from({ length: CARD_COUNT }, (_, index) =>
-      sanitizeCard(parsed[index]),
-    );
+    const cards: CardData[] = [];
+    const seenIds = new Set<string>();
+    for (const entry of parsed) {
+      const card = sanitizeCard(entry, makeId);
+      if (card === null) {
+        continue;
+      }
+      if (seenIds.has(card.id)) {
+        card.id = makeId();
+      }
+      seenIds.add(card.id);
+      cards.push(card);
+      if (cards.length >= MAX_CARDS) {
+        break;
+      }
+    }
+    return cards;
   } catch {
     return createEmptyCards();
   }
@@ -269,15 +361,13 @@ export function parseSessionDraft(raw: string | null): SessionDraft | null {
     if (!source) {
       return null;
     }
-    const activeSlot =
-      typeof parsed.activeSlot === "number" &&
-      parsed.activeSlot >= 0 &&
-      parsed.activeSlot < CARD_COUNT
-        ? parsed.activeSlot
+    const activeCardId =
+      typeof parsed.activeCardId === "string" && parsed.activeCardId !== ""
+        ? parsed.activeCardId
         : null;
     return {
       ...source,
-      activeSlot,
+      activeCardId,
       // A stored 1, 3 or 4 is a deliberate earlier choice and is
       // honoured; anything else (missing, corrupt) falls back to
       // the fresh default of 2 .
@@ -294,10 +384,6 @@ export function parseSessionDraft(raw: string | null): SessionDraft | null {
       // anything else (a removed model, a corrupt value) falls back
       // to "not chosen yet" — never to a silent substitute model.
       model: isLlmModelId(parsed.model) ? parsed.model : "",
-      // Only the one working industry survives a round trip; the
-      // coming-soon entries are disabled in the UI and can never
-      // be a stored value.
-      industry: parsed.industry === "automotive" ? "automotive" : "",
       // Only an explicit true hides the input column; anything
       // else (including drafts stored before the field existed)
       // keeps it shown.
@@ -312,7 +398,7 @@ export function parseSessionDraft(raw: string | null): SessionDraft | null {
 // The store helpers return false instead of throwing when the storage
 // quota is exceeded, so the UI can warn instead of crashing.
 
-export function loadCards(storage: Storage): (CardData | null)[] {
+export function loadCards(storage: Storage): CardData[] {
   try {
     return parseCards(storage.getItem(STORAGE_KEYS.cards));
   } catch {
@@ -320,7 +406,7 @@ export function loadCards(storage: Storage): (CardData | null)[] {
   }
 }
 
-export function storeCards(storage: Storage, cards: CardSlots): boolean {
+export function storeCards(storage: Storage, cards: CardList): boolean {
   try {
     storage.setItem(STORAGE_KEYS.cards, JSON.stringify(cards));
     return true;
@@ -339,7 +425,7 @@ export function storeCards(storage: Storage, cards: CardSlots): boolean {
 export function cardsFromStorageEvent(
   key: string | null,
   newValue: string | null,
-): (CardData | null)[] | null {
+): CardData[] | null {
   if (key === STORAGE_KEYS.cards) {
     return parseCards(newValue);
   }

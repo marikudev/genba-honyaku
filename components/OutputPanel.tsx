@@ -135,9 +135,9 @@ export function OutputPanel({
           "--panel-text-size": `${FONT_SIZE_STEPS_REM[fontStep]}rem`,
         } as CSSProperties
       }
-      className="output-panel flex min-h-[240px] min-w-0 flex-1 flex-col gap-2 rounded-2xl border border-mist bg-white p-4 lg:min-h-0"
+      className="output-panel flex min-h-[240px] min-w-0 flex-1 flex-col gap-2 rounded-2xl border border-mist bg-white shadow-sm p-3 lg:min-h-0"
     >
-      <div className="-mx-4 -mt-4 flex flex-wrap items-center gap-2 rounded-t-2xl bg-coal px-4 py-2.5 text-white">
+      <div className="-mx-3 -mt-3 flex flex-wrap items-center gap-2 rounded-t-2xl bg-mist px-3 py-2.5 text-ink">
         <label htmlFor={selectId} className="sr-only">
           {languageInfo?.uiNameJa ?? ja.panelLangSelectPrompt}
         </label>
@@ -147,7 +147,7 @@ export function OutputPanel({
           onChange={(event) => {
             onLanguageChange(event.target.value as PanelLangSelection);
           }}
-          className="rounded border border-white/40 bg-graphite px-2 py-1 text-sm text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white"
+          className="min-h-8 rounded border border-ink/60 bg-white px-2.5 py-1 text-sm text-ink"
         >
           <option value="">{ja.panelLangSelectPrompt}</option>
           {LANGUAGES.map((item) => (
@@ -183,7 +183,7 @@ export function OutputPanel({
                 onClick={() => {
                   setFontStep((step) => Math.max(0, step - 1));
                 }}
-                className="rounded border border-white/50 px-2 py-1 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-8 rounded border border-ink/40 px-2.5 py-1 text-xs font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
                 A−
               </button>
@@ -196,7 +196,7 @@ export function OutputPanel({
                     Math.min(FONT_SIZE_STEPS_REM.length - 1, step + 1),
                   );
                 }}
-                className="rounded border border-white/50 px-2 py-1 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-8 rounded border border-ink/40 px-2.5 py-1 text-xs font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
                 A+
               </button>
@@ -209,7 +209,7 @@ export function OutputPanel({
             <button
               type="button"
               onClick={handleFullscreen}
-              className="rounded border border-white/50 px-3 py-1 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="rounded border border-ink/40 px-3 py-1 text-xs font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               {isFullscreen ? ja.closeButton : ja.fullscreenButton}
             </button>
@@ -231,12 +231,14 @@ export function OutputPanel({
              asks for this language only. */}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {language === "" ? (
-          <p className="text-sm text-ash">
+          <p className="text-sm text-graphite">
             {ja.panelSelectLanguageHint}
           </p>
         ) : entry?.ok ? (
           <div className="flex flex-col gap-2">
             <p
+              lang={language}
+              aria-live="polite"
               className={`output-text leading-relaxed whitespace-pre-wrap ${
                 language === "my" ? "font-output-my" : ""
               }`}
@@ -281,7 +283,7 @@ export function OutputPanel({
           </div>
         ) : (
           <div className="flex flex-col items-start gap-2">
-            <p className="text-sm text-ash">
+            <p className="text-sm text-graphite">
               {ja.untranslatedLabel}
             </p>
             <button

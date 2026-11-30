@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CARD_COUNT,
   EMPTY_SESSION_DRAFT,
+  MAX_CARDS,
   STORAGE_KEYS,
+  addCard,
   cardsFromStorageEvent,
   clearAllChoureiData,
-  clearCard,
   createEmptyCards,
   deriveCardStatus,
   getCard,
@@ -16,13 +16,15 @@ import {
   parseAck,
   parseCards,
   parseSessionDraft,
+  removeCard,
+  reorderCards,
   sanitizePanelLangs,
-  saveCard,
   sessionRemainingMs,
   storeAck,
   storeCards,
   storeSessionDraft,
   storeSessionStart,
+  updateCard,
   type CardData,
 } from "@/lib/cards";
 
@@ -64,6 +66,7 @@ const source = { text: "本日はテストです", division: "組立課", topic:
 
 const savedCard: CardData = {
   ...source,
+  id: "card-saved",
   title: "朝礼1",
   results: {},
   translatedSource: null,
@@ -71,17 +74,25 @@ const savedCard: CardData = {
 
 const translatedCard: CardData = {
   ...source,
+  id: "card-translated",
   title: "",
   results: { id: "Hari ini adalah tes", my: "မြန်မာ" },
   translatedSource: { ...source },
 };
 
 describe("card status derivation", () => {
-  it("starts with ten empty slots", () => {
-    const cards = createEmptyCards();
-    expect(cards).toHaveLength(CARD_COUNT);
-    expect(cards.every((card) => card === null)).toBe(true);
-    expect(deriveCardStatus(null)).toBe("empty");
+  it("a fresh card set is an empty list, and a brand-new card reads as empty", () => {
+    expect(createEmptyCards()).toEqual([]);
+    const blank: CardData = {
+      id: "card-blank",
+      text: "",
+      division: "",
+      topic: "",
+      title: "",
+      results: {},
+      translatedSource: null,
+    };
+    expect(deriveCardStatus(blank)).toBe("empty");
   });
 
   it("a saved card without results is saved-untranslated", () => {
@@ -97,54 +108,106 @@ describe("card status derivation", () => {
     // Only reachable with data saved by older builds: the stored text
     // was changed while the old results and their source snapshot
     // were carried over .
-    const cards = saveCard(createEmptyCards(), 0, {
+    const cards = addCard(createEmptyCards(), {
       ...translatedCard,
       text: "本日はテストでした",
     });
-    expect(deriveCardStatus(getCard(cards, 0))).toBe("stale");
+    expect(deriveCardStatus(cards[0])).toBe("stale");
 
-    const contextEdited = saveCard(createEmptyCards(), 0, {
+    const contextEdited = addCard(createEmptyCards(), {
       ...translatedCard,
       topic: "安全",
     });
-    expect(deriveCardStatus(getCard(contextEdited, 0))).toBe("stale");
+    expect(deriveCardStatus(contextEdited[0])).toBe("stale");
   });
 });
 
-describe("card slot operations", () => {
-  it("saves into a slot without mutating the original array", () => {
+describe("card list operations", () => {
+  const cardA: CardData = { ...savedCard, id: "card-a", title: "A" };
+  const cardB: CardData = { ...savedCard, id: "card-b", title: "B" };
+  const cardC: CardData = { ...savedCard, id: "card-c", title: "C" };
+  const titles = (cards: CardData[]) => cards.map((card) => card.title);
+
+  it("adds a card at the end without mutating the original array", () => {
     const before = createEmptyCards();
-    const after = saveCard(before, 3, savedCard);
-    expect(getCard(before, 3)).toBeNull();
-    expect(getCard(after, 3)).toEqual(savedCard);
+    const after = addCard(before, savedCard);
+    expect(before).toEqual([]);
+    expect(after).toEqual([savedCard]);
+    expect(getCard(after, savedCard.id)).toEqual(savedCard);
   });
 
-  it("overwriting a filled slot replaces its data", () => {
-    const cards = saveCard(createEmptyCards(), 0, savedCard);
-    const replacement: CardData = { ...savedCard, title: "差し替え", text: "別の文" };
-    const after = saveCard(cards, 0, replacement);
-    expect(getCard(after, 0)).toEqual(replacement);
+  it("refuses to grow past the cap", () => {
+    const full = Array.from({ length: MAX_CARDS }, (_, i) => ({
+      ...savedCard,
+      id: `card-${i}`,
+    }));
+    expect(addCard(full, cardA)).toHaveLength(MAX_CARDS);
   });
 
-  it("clearing a slot empties only that slot", () => {
-    let cards = saveCard(createEmptyCards(), 0, savedCard);
-    cards = saveCard(cards, 1, savedCard);
-    const after = clearCard(cards, 0);
-    expect(getCard(after, 0)).toBeNull();
-    expect(getCard(after, 1)).toEqual(savedCard);
+  it("updating replaces the card with the same id and leaves the others", () => {
+    const cards = [cardA, cardB];
+    const replacement: CardData = { ...cardA, title: "差し替え", text: "別の文" };
+    const after = updateCard(cards, cardA.id, replacement);
+    expect(after).toEqual([replacement, cardB]);
+    // An unknown id changes nothing.
+    expect(updateCard(cards, "card-missing", replacement)).toEqual(cards);
+  });
+
+  it("removing deletes only the card with that id", () => {
+    const after = removeCard([cardA, cardB], cardA.id);
+    expect(after).toEqual([cardB]);
+    expect(getCard(after, cardA.id)).toBeNull();
+  });
+
+  it("reorders by insertion index, like the slide list", () => {
+    const cards = [cardA, cardB, cardC];
+    // Drop A below B (insertion index 2 counts the list before removal).
+    expect(titles(reorderCards(cards, 0, 2))).toEqual(["B", "A", "C"]);
+    // Drop C at the very top.
+    expect(titles(reorderCards(cards, 2, 0))).toEqual(["C", "A", "B"]);
+    // Drop A at the very end (insertion index = length).
+    expect(titles(reorderCards(cards, 0, 3))).toEqual(["B", "C", "A"]);
+  });
+
+  it("dropping a card onto its own place changes nothing", () => {
+    const cards = [cardA, cardB, cardC];
+    expect(reorderCards(cards, 1, 1)).toEqual(cards);
+    expect(reorderCards(cards, 1, 2)).toEqual(cards);
+    expect(reorderCards(cards, 9, 0)).toEqual(cards);
   });
 });
 
 describe("card storage", () => {
   it("round-trips cards through storage, keeping partial results", () => {
     const storage = new MemoryStorage();
-    const cards = saveCard(createEmptyCards(), 2, translatedCard);
+    const cards = addCard(createEmptyCards(), translatedCard);
     expect(storeCards(storage, cards)).toBe(true);
     expect(loadCards(storage)).toEqual(cards);
-    expect(getCard(loadCards(storage), 2)?.results).toEqual({
+    expect(getCard(loadCards(storage), translatedCard.id)?.results).toEqual({
       id: "Hari ini adalah tes",
       my: "မြန်မာ",
     });
+  });
+
+  it("migrates a stored fixed-slot set: nulls drop out, order and data survive, ids are issued", () => {
+    // The old build stored exactly 20 entries, cards or null,
+    // and its cards carried no id.
+    const legacyCard = {
+      text: "旧形式の文",
+      division: "組立課",
+      topic: "安全",
+      title: "旧カード",
+      results: {},
+      translatedSource: null,
+    };
+    const slots: unknown[] = Array.from({ length: 20 }, () => null);
+    slots[2] = legacyCard;
+    slots[5] = { ...legacyCard, title: "二枚目" };
+    let n = 0;
+    const parsed = parseCards(JSON.stringify(slots), () => `mig-${++n}`);
+    expect(parsed.map((card) => card.title)).toEqual(["旧カード", "二枚目"]);
+    expect(parsed.map((card) => card.id)).toEqual(["mig-1", "mig-2"]);
+    expect(parsed[0].text).toBe("旧形式の文");
   });
 
   it("falls back to empty cards when stored data is corrupted", () => {
@@ -154,9 +217,7 @@ describe("card storage", () => {
 
     const storage = new MemoryStorage();
     storage.setItem(STORAGE_KEYS.cards, "[null, 42, {}]");
-    const loaded = loadCards(storage);
-    expect(loaded).toHaveLength(CARD_COUNT);
-    expect(loaded.every((card) => card === null)).toBe(true);
+    expect(loadCards(storage)).toEqual([]);
   });
 
   it("reports quota failures instead of throwing", () => {
@@ -170,7 +231,7 @@ describe("card storage", () => {
     const draft = {
       ...EMPTY_SESSION_DRAFT,
       ...source,
-      activeSlot: 4,
+      activeCardId: "card-9",
       panelCount: 3 as const,
       panelLangs: ["vi", "en", "pt", ""] as ["vi", "en", "pt", ""],
     };
@@ -199,6 +260,9 @@ describe("card storage", () => {
     // count falls back to two panels (it was one before that).
     expect(parsed?.panelCount).toBe(2);
     expect(parsed?.panelLangs).toEqual(["", "", "", ""]);
+    // The old slot-number pointer is ignored: the active
+    // card starts unset after the upgrade.
+    expect(parsed?.activeCardId).toBeNull();
   });
 
   it("sanitizes panel languages: valid codes kept distinct, everything else stays unselected ", () => {
@@ -238,6 +302,7 @@ describe("card storage", () => {
 
 describe("cross-tab card synchronisation ", () => {
   const card: CardData = {
+    id: "card-x",
     text: "明日の朝礼は7時からです",
     division: "",
     topic: "",
@@ -247,13 +312,13 @@ describe("cross-tab card synchronisation ", () => {
   };
 
   it("adopts the cards another tab stored", () => {
-    const external = saveCard(createEmptyCards(), 3, card);
+    const external = addCard(createEmptyCards(), card);
     const next = cardsFromStorageEvent(
       STORAGE_KEYS.cards,
       JSON.stringify(external),
     );
-    expect(next).toHaveLength(CARD_COUNT);
-    expect(next?.[3]?.title).toBe("朝礼1");
+    expect(next).toHaveLength(1);
+    expect(next?.[0]?.title).toBe("朝礼1");
   });
 
   it("empties the cards when another tab removed the key (session delete)", () => {

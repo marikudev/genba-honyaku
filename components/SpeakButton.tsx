@@ -1,8 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { ja } from "@/lib/i18n/ja";
-import type { LanguageCode } from "@/lib/languages";
-import { pickVoice } from "@/lib/tts";
+import { pickVoice, type SpeechCode } from "@/lib/tts";
 import {
   getSpeakingCode,
   getVoicesSnapshot,
@@ -26,7 +25,7 @@ export function SpeakButton({
   code,
   text,
 }: {
-  code: LanguageCode;
+  code: SpeechCode;
   text: string;
 }) {
   const voices = useSyncExternalStore(
@@ -66,7 +65,7 @@ export function SpeakButton({
           speakText(code, text, voices);
         }
       }}
-      className="rounded border border-white/50 px-3 py-1 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      className="rounded border border-ink/40 px-3 py-1 text-xs font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       {isSpeaking ? `⏹ ${ja.speakStopButton}` : `🔊 ${ja.speakButton}`}
     </button>

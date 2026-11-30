@@ -1,7 +1,7 @@
 {
   "_comment": "Sample chat completion response in the OpenRouter wire format, used to test the response parser without network access.",
   "id": "gen-sample-1",
-  "model": "google/gemma-4-31b-it",
+  "model": "particle-ai/particle-1",
   "provider": "Nebius",
   "choices": [
     {

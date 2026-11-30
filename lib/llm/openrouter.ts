@@ -1,15 +1,29 @@
 import { ApiError } from "@/lib/errors";
 import { isLanguageCode, type LanguageCode } from "@/lib/languages";
 import { getLlmModel, type LlmModelOption } from "@/lib/models";
-import { buildSystemPrompt, buildUserMessage } from "@/lib/prompt";
+import {
+  buildSlideSystemPrompt,
+  buildSlideUserMessage,
+  buildSystemPrompt,
+  buildTurnSystemPrompt,
+  buildTurnUserMessage,
+  buildUserMessage,
+} from "@/lib/prompt";
 import { sanitizeUncertainEntries } from "@/lib/uncertain";
 import type {
   LlmClient,
+  LlmSlideRequest,
+  LlmSlideResult,
   LlmTranslateRequest,
   LlmTranslateResult,
+  LlmTurnRequest,
+  LlmTurnResult,
+  SlideTranslationParts,
+  TurnCorrection,
+  TurnLanguage,
 } from "@/lib/llm/types";
 
-// OpenRouter client (PRD section 8). One request per translate call, no
+// OpenRouter client (PRD section 11). One request per translate call, no
 // automatic retries. Parameter decisions, measured in the
 // project's model evaluation:
 // - max_tokens starts at 4000 (the largest observed completion
@@ -18,15 +32,15 @@ import type {
 // - provider.data_collection follows the model's metadata
 //   (lib/models.ts): "deny" for the paid models — every evaluation deny probe
 //   was served for every paid model, so the privacy rule costs
-//   no availability. The free model is the single exception:
-//   its only endpoint answers "deny" with HTTP 404, so for it
-//   the field is not sent at all.
-// - reasoning parameter: none for the paid models — the Gemma models
-//   burn 0 reasoning tokens, and Luna's default reasoning applies
-//   as-is. The free model is sent with
-//   reasoning {enabled:false} (also per its metadata): its default
-//   reasoning measured 10–48 seconds per request in testing.
-// response_format json_object is part of the PRD section 8 request body.
+//   no availability. The free models are the exception: their
+//   free endpoints refuse the field, so for them it is not
+//   sent at all.
+// - reasoning parameter follows the model's metadata too:
+//   disabled outright for the free Nemotron (its default
+//   reasoning measured 10–48 seconds per request in testing),
+//   capped at low effort for Particle-1, and none sent for
+//   GPT-6 Luna, which is used as-is.
+// response_format json_object is part of the PRD section 11 request body.
 
 export const OPENROUTER_CHAT_URL =
   "https://openrouter.ai/api/v1/chat/completions";
@@ -121,9 +135,253 @@ export function parseModelContent(
   };
 }
 
+const MAX_SLIDE_TITLE_CODE_POINTS = 1000;
+const MAX_SLIDE_BODY_CODE_POINTS = 3000;
+const MAX_SLIDE_POINT_CODE_POINTS = 1000;
+
+// Extracts and validates a slide reply (PRD section 9, KYO-05):
+// the same discipline as parseModelContent, shaped per slide
+// part. A language is kept only when its title/body are strings
+// within the caps (at least one of them non-empty) and its
+// points are exactly as many non-empty strings as the source
+// has points — a part-count mismatch means the structure was
+// not followed, and a half-structured slide must not render.
+export function parseSlideModelContent(
+  content: string,
+  langs: readonly LanguageCode[],
+  pointCount: number,
+): LlmSlideResult {
+  const failed: LlmSlideResult = {
+    translations: {},
+    uncertain: [],
+    parseFailed: true,
+  };
+  const start = content.indexOf("{");
+  const end = content.lastIndexOf("}");
+  if (start < 0 || end <= start) {
+    return failed;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content.slice(start, end + 1));
+  } catch {
+    return failed;
+  }
+  if (!isRecord(parsed) || !isRecord(parsed.translations)) {
+    return failed;
+  }
+  const translations: Partial<Record<LanguageCode, SlideTranslationParts>> =
+    {};
+  for (const code of langs) {
+    const value = parsed.translations[code];
+    if (!isRecord(value)) {
+      continue;
+    }
+    const title =
+      typeof value.title === "string" ? value.title.trim() : null;
+    const body = typeof value.body === "string" ? value.body.trim() : null;
+    if (
+      title === null ||
+      body === null ||
+      (title === "" && body === "") ||
+      codePointLength(title) > MAX_SLIDE_TITLE_CODE_POINTS ||
+      codePointLength(body) > MAX_SLIDE_BODY_CODE_POINTS ||
+      !Array.isArray(value.points) ||
+      value.points.length !== pointCount
+    ) {
+      continue;
+    }
+    const points: string[] = [];
+    let pointsOk = true;
+    for (const point of value.points) {
+      if (typeof point !== "string") {
+        pointsOk = false;
+        break;
+      }
+      const trimmed = point.trim();
+      if (
+        trimmed === "" ||
+        codePointLength(trimmed) > MAX_SLIDE_POINT_CODE_POINTS
+      ) {
+        pointsOk = false;
+        break;
+      }
+      points.push(trimmed);
+    }
+    if (!pointsOk) {
+      continue;
+    }
+    translations[code] = { title, body, points };
+  }
+  const uncertain: string[] = [];
+  if (Array.isArray(parsed.uncertain)) {
+    for (const item of parsed.uncertain) {
+      if (typeof item !== "string") {
+        continue;
+      }
+      const trimmed = item.trim();
+      if (trimmed !== "") {
+        uncertain.push(
+          Array.from(trimmed)
+            .slice(0, MAX_UNCERTAIN_CODE_POINTS)
+            .join(""),
+        );
+      }
+      if (uncertain.length >= MAX_UNCERTAIN_ITEMS) {
+        break;
+      }
+    }
+  }
+  return {
+    translations,
+    uncertain: sanitizeUncertainEntries(uncertain),
+    parseFailed: false,
+  };
+}
+
 // Maps an OpenRouter failure (HTTP status or an error code inside a 200
-// body) to the app taxonomy (PRD section 8). The raw provider message is
+// body) to the app taxonomy (PRD section 11). The raw provider message is
 // never surfaced to the client and never logged with user text (SEC-06).
+const MAX_CORRECTED_SOURCE_CODE_POINTS = 1000;
+const MAX_CORRECTION_ITEMS = 10;
+const MAX_CORRECTION_CODE_POINTS = 100;
+const MAX_UNRESOLVED_ITEMS = 5;
+const MAX_UNRESOLVED_CODE_POINTS = 100;
+
+function cappedStrings(
+  value: unknown,
+  maxItems: number,
+  maxCodePoints: number,
+): string[] {
+  const out: string[] = [];
+  if (!Array.isArray(value)) {
+    return out;
+  }
+  for (const item of value) {
+    if (typeof item !== "string") {
+      continue;
+    }
+    const trimmed = item.trim();
+    if (trimmed !== "") {
+      out.push(
+        Array.from(trimmed).slice(0, maxCodePoints).join(""),
+      );
+    }
+    if (out.length >= maxItems) {
+      break;
+    }
+  }
+  return out;
+}
+
+// Extracts and validates a conversation-turn reply (PRD
+// section 7): one target language, the session fields validated
+// as strictly as the translation itself. A correction entry is
+// kept only when its "from" really occurs in the raw source and
+// its "to" in the corrected source — a correction the texts do
+// not support is dropped, never rendered (SES-15). The
+// corrected source itself is kept only when it is a non-empty
+// string within the cap; otherwise the turn falls back to the
+// raw source with no corrections.
+export function parseTurnModelContent(
+  content: string,
+  targetLang: TurnLanguage,
+  sourceText: string,
+): LlmTurnResult {
+  const failed: LlmTurnResult = {
+    translation: null,
+    uncertain: [],
+    correctedSource: null,
+    corrections: [],
+    correctionUnresolved: [],
+    formalDecision: false,
+    parseFailed: true,
+  };
+  const start = content.indexOf("{");
+  const end = content.lastIndexOf("}");
+  if (start < 0 || end <= start) {
+    return failed;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content.slice(start, end + 1));
+  } catch {
+    return failed;
+  }
+  if (!isRecord(parsed) || !isRecord(parsed.translations)) {
+    return failed;
+  }
+  const rawTranslation = parsed.translations[targetLang];
+  if (typeof rawTranslation !== "string") {
+    return failed;
+  }
+  const translation = rawTranslation.trim();
+  if (
+    translation === "" ||
+    codePointLength(translation) > MAX_TRANSLATION_CODE_POINTS
+  ) {
+    return failed;
+  }
+  const uncertain = cappedStrings(
+    parsed.uncertain,
+    MAX_UNCERTAIN_ITEMS,
+    MAX_UNCERTAIN_CODE_POINTS,
+  );
+  let correctedSource: string | null = null;
+  if (typeof parsed.correctedSource === "string") {
+    const trimmed = parsed.correctedSource.trim();
+    if (
+      trimmed !== "" &&
+      codePointLength(trimmed) <= MAX_CORRECTED_SOURCE_CODE_POINTS
+    ) {
+      correctedSource = trimmed;
+    }
+  }
+  const corrections: TurnCorrection[] = [];
+  if (correctedSource !== null && Array.isArray(parsed.corrections)) {
+    for (const item of parsed.corrections) {
+      if (!isRecord(item)) {
+        continue;
+      }
+      const from = typeof item.from === "string" ? item.from.trim() : "";
+      const to = typeof item.to === "string" ? item.to.trim() : "";
+      if (
+        from !== "" &&
+        to !== "" &&
+        from !== to &&
+        codePointLength(from) <= MAX_CORRECTION_CODE_POINTS &&
+        codePointLength(to) <= MAX_CORRECTION_CODE_POINTS &&
+        sourceText.includes(from) &&
+        correctedSource.includes(to)
+      ) {
+        corrections.push({ from, to });
+      }
+      if (corrections.length >= MAX_CORRECTION_ITEMS) {
+        break;
+      }
+    }
+  }
+  if (corrections.length === 0 && correctedSource === sourceText) {
+    // A "corrected" source identical to the raw one carries no
+    // correction; normalize it away so the UI never marks a
+    // change that did not happen.
+    correctedSource = null;
+  }
+  return {
+    translation,
+    uncertain: sanitizeUncertainEntries(uncertain),
+    correctedSource: corrections.length > 0 ? correctedSource : null,
+    corrections,
+    correctionUnresolved: cappedStrings(
+      parsed.correctionUnresolved,
+      MAX_UNRESOLVED_ITEMS,
+      MAX_UNRESOLVED_CODE_POINTS,
+    ),
+    formalDecision: parsed.formalDecision === true,
+    parseFailed: false,
+  };
+}
+
 function mapOpenRouterError(
   status: number,
   retryAfterHeader: string | null,
@@ -131,10 +389,10 @@ function mapOpenRouterError(
 ): ApiError {
   switch (status) {
     case 404:
-      // For the free model, a 404 is how its endpoint says
+      // For a free model, a 404 is how its endpoint says
       // "no provider will serve this key": the key owner's own
       // OpenRouter account data policy can refuse the free endpoint
-      // even though the app itself sends no "deny" for this model.
+      // even though the app itself sends no "deny" for free models.
       // That is a configuration the operator can fix, so it gets
       // its own error. Any other model's 404 stays a plain failure.
       return new ApiError(
@@ -200,10 +458,10 @@ export class OpenRouterClient implements LlmClient {
     // lose the privacy rule.
     const modelOption: Pick<
       LlmModelOption,
-      "dataCollection" | "reasoningDisabled"
+      "dataCollection" | "reasoningPolicy"
     > = getLlmModel(this.model) ?? {
       dataCollection: "deny",
-      reasoningDisabled: false,
+      reasoningPolicy: "default",
     };
     const body = {
       model: this.model,
@@ -235,11 +493,187 @@ export class OpenRouterClient implements LlmClient {
       ...(modelOption.dataCollection === "deny"
         ? { provider: { data_collection: "deny" } }
         : {}),
-      ...(modelOption.reasoningDisabled
+      ...(modelOption.reasoningPolicy === "disabled"
         ? { reasoning: { enabled: false } }
-        : {}),
+        : modelOption.reasoningPolicy === "low"
+          ? { reasoning: { effort: "low" } }
+          : {}),
     };
 
+    const { content, truncated } = await this.postChatCompletion(body);
+    if (content === null || truncated) {
+      return { translations: {}, uncertain: [], parseFailed: true };
+    }
+    const requested = request.langs.filter((code) => isLanguageCode(code));
+    return parseModelContent(content, requested);
+  }
+
+  // Slide translation (PRD section 9): same request policy and
+  // plumbing as translate(); the differences are the slide
+  // system prompt (with the frozen image-use block when an
+  // image rides along, KYO-07), the structured slide user
+  // message, the image as a second content part, and the
+  // per-part output validation.
+  async translateSlide(
+    request: LlmSlideRequest,
+  ): Promise<LlmSlideResult> {
+    if (this.apiKey === "") {
+      throw new ApiError("llm_failed");
+    }
+    const modelOption: Pick<
+      LlmModelOption,
+      "dataCollection" | "reasoningPolicy"
+    > = getLlmModel(this.model) ?? {
+      dataCollection: "deny",
+      reasoningPolicy: "default",
+    };
+    const userText = buildSlideUserMessage({
+      theme: request.theme,
+      division: request.division,
+      title: request.title,
+      body: request.body,
+      points: request.points,
+      langs: request.langs,
+    });
+    const body = {
+      model: this.model,
+      messages: [
+        {
+          role: "system",
+          content: buildSlideSystemPrompt(
+            request.glossaryLines,
+            request.image !== undefined,
+          ),
+        },
+        {
+          role: "user",
+          content:
+            request.image === undefined
+              ? userText
+              : [
+                  { type: "text", text: userText },
+                  {
+                    type: "image_url",
+                    image_url: {
+                      url: `data:${request.image.mediaType};base64,${request.image.dataBase64}`,
+                    },
+                  },
+                ],
+        },
+      ],
+      temperature: TEMPERATURE,
+      max_tokens: MAX_TOKENS,
+      response_format: { type: "json_object" },
+      ...(modelOption.dataCollection === "deny"
+        ? { provider: { data_collection: "deny" } }
+        : {}),
+      ...(modelOption.reasoningPolicy === "disabled"
+        ? { reasoning: { enabled: false } }
+        : modelOption.reasoningPolicy === "low"
+          ? { reasoning: { effort: "low" } }
+          : {}),
+    };
+
+    const { content, truncated } = await this.postChatCompletion(body);
+    if (content === null || truncated) {
+      return { translations: {}, uncertain: [], parseFailed: true };
+    }
+    const requested = request.langs.filter((code) => isLanguageCode(code));
+    return parseSlideModelContent(content, requested, request.points.length);
+  }
+
+  // One conversation-session turn (PRD section 7): same
+  // request policy and plumbing; the differences are the turn
+  // system prompt (shared prompt + session blocks), the turn
+  // user message (languages, context, history), and the turn
+  // output validation.
+  async translateTurn(
+    request: LlmTurnRequest,
+  ): Promise<LlmTurnResult> {
+    if (this.apiKey === "") {
+      throw new ApiError("llm_failed");
+    }
+    const modelOption: Pick<
+      LlmModelOption,
+      "dataCollection" | "reasoningPolicy"
+    > = getLlmModel(this.model) ?? {
+      dataCollection: "deny",
+      reasoningPolicy: "default",
+    };
+    const userText = buildTurnUserMessage({
+      division: request.division,
+      topic: request.topic,
+      history: request.history,
+      text: request.text,
+      sourceLang: request.sourceLang,
+      targetLang: request.targetLang,
+      material: request.material,
+    });
+    const body = {
+      model: this.model,
+      messages: [
+        {
+          role: "system",
+          content: buildTurnSystemPrompt(
+            request.glossaryLines,
+            request.correction,
+            request.material != null
+              ? { hasImage: request.image != null }
+              : null,
+          ),
+        },
+        {
+          role: "user",
+          content:
+            request.image == null
+              ? userText
+              : [
+                  { type: "text", text: userText },
+                  {
+                    type: "image_url",
+                    image_url: {
+                      url: `data:${request.image.mediaType};base64,${request.image.dataBase64}`,
+                    },
+                  },
+                ],
+        },
+      ],
+      temperature: TEMPERATURE,
+      max_tokens: MAX_TOKENS,
+      response_format: { type: "json_object" },
+      ...(modelOption.dataCollection === "deny"
+        ? { provider: { data_collection: "deny" } }
+        : {}),
+      ...(modelOption.reasoningPolicy === "disabled"
+        ? { reasoning: { enabled: false } }
+        : modelOption.reasoningPolicy === "low"
+          ? { reasoning: { effort: "low" } }
+          : {}),
+    };
+
+    const { content, truncated } = await this.postChatCompletion(body);
+    if (content === null || truncated) {
+      return {
+        translation: null,
+        uncertain: [],
+        correctedSource: null,
+        corrections: [],
+        correctionUnresolved: [],
+        formalDecision: false,
+        parseFailed: true,
+      };
+    }
+    return parseTurnModelContent(content, request.targetLang, request.text);
+  }
+
+  // The shared HTTP plumbing for both translations: one POST,
+  // no retries, the app error taxonomy for failures, and the
+  // first choice's text content (null when the payload carries
+  // nothing usable; truncated when finish_reason is "length",
+  // which makes a reply unusable even if it happens to parse).
+  private async postChatCompletion(
+    body: unknown,
+  ): Promise<{ content: string | null; truncated: boolean }> {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       controller.abort();
@@ -293,15 +727,14 @@ export class OpenRouterClient implements LlmClient {
     }
 
     if (!isRecord(payload) || !Array.isArray(payload.choices)) {
-      return { translations: {}, uncertain: [], parseFailed: true };
+      return { content: null, truncated: false };
     }
     const firstChoice: unknown = payload.choices[0];
     if (!isRecord(firstChoice)) {
-      return { translations: {}, uncertain: [], parseFailed: true };
+      return { content: null, truncated: false };
     }
-    // A truncated reply is unusable even if the JSON happens to parse.
     if (firstChoice.finish_reason === "length") {
-      return { translations: {}, uncertain: [], parseFailed: true };
+      return { content: null, truncated: true };
     }
     const message = isRecord(firstChoice.message)
       ? firstChoice.message
@@ -310,9 +743,8 @@ export class OpenRouterClient implements LlmClient {
     // Only choices[0].message.content is read; any reasoning field is
     // ignored (PRD section 8).
     if (typeof content !== "string") {
-      return { translations: {}, uncertain: [], parseFailed: true };
+      return { content: null, truncated: false };
     }
-    const requested = request.langs.filter((code) => isLanguageCode(code));
-    return parseModelContent(content, requested);
+    return { content, truncated: false };
   }
 }

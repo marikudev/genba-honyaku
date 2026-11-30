@@ -17,9 +17,19 @@ export interface VoiceLike {
   localService: boolean;
 }
 
+// Speech targets: the seven worker languages plus Japanese
+// itself — conversation sessions (PRD section 7) read Japanese
+// turns aloud too, and Japanese is not one of the seven target
+// languages in lib/languages.ts.
+export type SpeechCode = LanguageCode | "ja";
+
 // The BCP-47 tag speech for this language should claim, from the
-// single language table (lib/languages.ts).
-export function speechLocale(code: LanguageCode): string {
+// single language table (lib/languages.ts); Japanese claims
+// ja-JP.
+export function speechLocale(code: SpeechCode): string {
+  if (code === "ja") {
+    return "ja-JP";
+  }
   return getLanguage(code)?.bcp47 ?? code;
 }
 
@@ -38,7 +48,7 @@ function normalizeLang(tag: string): string {
 // only partly mitigates).
 export function pickVoice<T extends VoiceLike>(
   voices: readonly T[],
-  code: LanguageCode,
+  code: SpeechCode,
 ): T | null {
   const target = normalizeLang(speechLocale(code));
   const primary = target.split("-")[0];

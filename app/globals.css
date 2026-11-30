@@ -1,43 +1,66 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ececec;
-  --foreground: #000000;
+  --background: #f3f3f3;
+  --foreground: #3f3f3f;
 }
 
-/* Shokuba Mono palette: five grays sampled from the product
-   reference strip, plus a paper backdrop.
-   ink #000000 / coal #3F3F3F / graphite #595959 / ash #818181 /
-   mist #A0A0A0 / paper #ECECEC. Colour survives only where it
-   carries meaning: red for destructive actions, errors, and
-   the safety review signals. */
+/* Shokuba palette: white and light grays only — no black
+   anywhere. The darkest tone is a dark gray that carries
+   the main text and the primary actions (contrast 10.5:1 on
+   white, so screens stay easy to read at a distance), and
+   separation between surfaces comes from light borders and
+   soft shadows rather than dark bands.
+   ink #3F3F3F / coal #595959 / graphite #6B6B6B /
+   ash #9A9A9A / mist #C4C4C4 / paper #F3F3F3.
+   Colour survives only where it carries meaning: red for
+   destructive actions, errors, and the safety review
+   signals; green for the usage amount. */
 @theme {
-  --color-ink: #000000;
-  --color-coal: #3f3f3f;
-  --color-graphite: #595959;
-  --color-ash: #818181;
-  --color-mist: #a0a0a0;
-  --color-paper: #ececec;
+  --color-ink: #3f3f3f;
+  --color-coal: #595959;
+  --color-graphite: #6b6b6b;
+  --color-ash: #9a9a9a;
+  --color-mist: #c4c4c4;
+  --color-paper: #f3f3f3;
+  /* Corner radii, two steps rounder than the framework
+     defaults at every size: the whole app shares this scale,
+     so every box, button, field and card softens together
+     and no screen can drift back to square corners. */
+  --radius-xs: 0.375rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.125rem;
+  --radius-xl: 1.375rem;
+  --radius-2xl: 1.75rem;
+  --radius-3xl: 2.25rem;
+  --radius-4xl: 3rem;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  /* Latin glyphs come from Geist; Japanese glyphs fall
+     through to the platform's Japanese enterprise stack, in
+     the order Japanese business software conventionally uses.
+     One stack for the whole app, so screens never mix faces. */
+  --font-sans:
+    var(--font-geist-sans), "Hiragino Kaku Gothic ProN", "Hiragino Sans",
+    "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", Meiryo, sans-serif;
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+/* The design system is light-only (the light palette on
+   paper): the page backdrop does not follow the OS dark
+   setting, so a dark-mode PC never frames the light screens
+   in black. */
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  /* Japanese body text reads best with airier leading than
+     the Latin default. */
+  line-height: 1.6;
 }
 
 /* Every button in the app shows the pointing-hand cursor and a
@@ -55,6 +78,40 @@ body {
   }
   button:not(:disabled):active {
     filter: brightness(0.96);
+  }
+  /* One visible focus ring for every interactive element.
+     It lives in the base layer, so a component that defines
+     its own focus style still wins; this only covers the
+     elements that define none. */
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+/* Shared control styles: one compact button and field
+   language for the whole app — the screens are operated
+   with a mouse at a desk, so controls sit at a slim 36 px
+   height with 13 px text rather than touch sizes.
+   Components use these for their main actions and inputs
+   instead of re-deriving paddings per screen. */
+@layer components {
+  .btn-primary {
+    @apply inline-flex min-h-9 items-center justify-center gap-2 rounded bg-ink px-4 text-[13px] font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-secondary {
+    @apply inline-flex min-h-9 items-center justify-center gap-2 rounded border border-ink bg-white px-3 text-[13px] font-semibold text-ink transition disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-danger {
+    @apply inline-flex min-h-9 items-center justify-center gap-2 rounded bg-red-600 px-3 text-[13px] font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .field {
+    @apply min-h-9 w-full rounded border border-ink/60 bg-white px-2.5 text-sm text-ink placeholder:text-graphite disabled:cursor-not-allowed disabled:opacity-40;
   }
 }
 
@@ -85,7 +142,7 @@ input::-ms-clear {
 
 .output-panel:fullscreen {
   background: #ffffff;
-  color: #000000;
+  color: #3f3f3f;
   overflow: auto;
   padding: 2rem;
 }
@@ -122,37 +179,44 @@ input::-ms-clear {
 }
 
 /* Home logo rotator: a vertical
-   carousel beside 「AIが確認する」 — OpenAI, Google and NVIDIA
+   carousel beside 「AIが確認する」 — the OpenAI and NVIDIA
    wordmarks slide UP one at a time. Each logo rests for 1.8 s and
-   slides for 0.5 s, so one full cycle is 3 × 2.3 s = 6.9 s; the
-   track carries a fourth slide repeating the first logo, and the
-   percentages below are quarters of the track height, which makes
+   slides for 0.5 s, so one full cycle is 2 × 2.3 s = 4.6 s; the
+   track carries a third slide repeating the first logo, and the
+   percentages below are thirds of the track height, which makes
    the wrap from the last keyframe back to the first invisible.
    Reduced-motion users see the first logo, static. */
 @keyframes logo-rotator {
   0%,
-  26.1% {
+  39.1% {
     transform: translateY(0);
   }
-  33.3%,
-  59.4% {
-    transform: translateY(-25%);
-  }
-  66.7%,
-  92.8% {
-    transform: translateY(-50%);
+  50%,
+  89.1% {
+    transform: translateY(-33.333%);
   }
   100% {
-    transform: translateY(-75%);
+    transform: translateY(-66.666%);
   }
 }
 
 .logo-rotator-track {
-  animation: logo-rotator 6.9s ease-in-out infinite;
+  animation: logo-rotator 4.6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .logo-rotator-track {
     animation: none;
+  }
+}
+
+/* Print (the PDF export, CHO-14): the workspace root is
+   print:hidden and the CardsPrintSheet is print-only, so the
+   printed document is exactly the sheet. Paper margins live
+   here so every browser's print dialog starts from the same
+   tidy page. */
+@media print {
+  @page {
+    margin: 14mm;
   }
 }

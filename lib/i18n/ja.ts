@@ -1,29 +1,136 @@
 // All user-facing Japanese UI strings live in this file (PRD section 6).
 // Wording marked as fixed copy in the PRD must not be reworded.
 export const ja = {
-  appTitle: "朝礼コネクト",
-  appDescription: "朝礼と面談の翻訳で、職場の言葉の壁をなくすWebアプリ",
+  appTitle: "朝礼",
+  appDescription: "朝礼・面談・教育の翻訳で、職場の言葉の壁をなくすWebアプリ",
 
   // Shokuba Connect (umbrella) strings.
   shokubaTitle: "職場コネクト",
   shokubaLead:
-    "職場コネクトは、朝礼の連絡と面談の会話を、スタッフ一人ひとりの母国語に翻訳するWebアプリです。",
+    "職場コネクトは、朝礼の連絡と面談の会話、教育の教材を、スタッフ一人ひとりの母国語に翻訳するWebアプリです。",
   choureiTagline:
     "朝礼の連絡事項を7言語に翻訳し、カードに保存して、そのままモニターに表示できます。",
-  mendanName: "面談コネクト",
+  mendanName: "面談",
   mendanTagline:
     "面談での会話を、音声で双方向に翻訳します。評価や相談の場面で、言葉の壁を下げるための補助ツールです。",
+  kyouikuName: "教育",
+  kyouikuTagline:
+    "避難訓練・火災訓練などの教材スライドを7言語に翻訳し、画像の内容に合わせて表示します。",
   mendanComingLabel: "公開準備中",
   openButton: "開く",
+
+  // 教育 workspace strings (PRD section 9). Draft wording,
+  // like the other check notices, until the operator reviews
+  // it word by word.
+  kyouikuDeckListTitle: "教材デッキ",
+  kyouikuUntitledSlide: "（タイトルなし）",
+  kyouikuNewDeckButton: "新しいデッキ",
+  kyouikuDeckTitleLabel: "デッキ名",
+  kyouikuDeckThemeLabel: "訓練テーマ",
+  kyouikuNoDeckMessage:
+    "デッキがありません。「新しいデッキ」から作成してください。",
+  kyouikuDeleteDeckButton: "デッキを削除",
+  kyouikuDeleteDeckConfirm:
+    "このデッキを削除しますか？スライドと翻訳結果はすべて消えます。",
+  kyouikuSlideListTitle: "スライド",
+  kyouikuAddSlideButton: "スライドを追加",
+  kyouikuDeleteSlideButton: "このスライドを削除",
+  kyouikuDeleteSlideConfirm:
+    "このスライドを削除しますか？翻訳結果も消えます。",
+  // Slide order is changed by dragging the rows (the
+  // keyboard path is the arrow keys on a focused row); this
+  // hint sits under the slide-list title so the gesture is
+  // discoverable.
+  kyouikuSlideDragHint: "ドラッグで並べ替えできます",
+  kyouikuSlideTitleLabel: "タイトル",
+  kyouikuSlideBodyLabel: "本文",
+  kyouikuSlidePointsLabel: "ポイント",
+  kyouikuAddPointButton: "ポイントを追加",
+  kyouikuRemovePointButton: "削除",
+  kyouikuImageLabel: "画像（任意・1枚まで）",
+  kyouikuImageAddButton: "画像を選ぶ",
+  kyouikuImageRemoveButton: "画像を削除",
+  kyouikuImageError:
+    "画像を読み込めませんでした。JPEG・PNG・WebP形式で、6MB以下、一辺4096ピクセル以下の画像を選んでください。",
+  kyouikuLangsLabel: "翻訳先の言語",
+  kyouikuTranslateButton: "翻訳する",
+  kyouikuRetranslateButton: "再翻訳する",
+  kyouikuImageUnsupportedNotice:
+    "選択中のモデルは画像に対応していません。このスライドの画像は翻訳に使われません。画像を使うには、画像対応のモデルを選んでください。",
+  // Shown while a model that cannot read images is selected
+  // and the slide has no image: the operator hears up front
+  // that this model translates text only.
+  kyouikuTextOnlyModelNotice:
+    "選択中のモデルは画像を解析しません。文章のみを翻訳します。",
+  kyouikuTextOnlyButton: "テキストのみ翻訳する",
+  kyouikuFreeModelImageWarning:
+    "無料モデル使用中：入力した文章と画像は、提供元が学習に利用される場合があります。機密情報は入力しないでください。",
+  kyouikuResultsTitle: "翻訳結果",
+  kyouikuPresentButton: "発表モード",
+  kyouikuPresentCloseButton: "閉じる",
+  kyouikuPresentPrevButton: "前のスライド",
+  kyouikuPresentNextButton: "次のスライド",
+  kyouikuPresentJapaneseLabel: "日本語",
+  kyouikuDeckExportButton: "デッキをダウンロード",
+  kyouikuDeckImportButton: "デッキをアップロード",
+  kyouikuImportConfirmMessage:
+    "アップロードすると、現在のデッキはすべてファイルの内容に置き換わります。よろしいですか？",
+  kyouikuImportErrorMessage:
+    "ファイルを読み込めませんでした。ダウンロードしたJSONファイルを選択してください。",
+  kyouikuStorageError:
+    "デッキをブラウザに保存できませんでした。空き容量を確認してください。",
+  // Conversation sessions (PRD section 7): the operator-side
+  // labels. The notices that must also reach the worker are in
+  // lib/session-texts.ts, in every session language.
+  sessionWorkerLangLabel: "相手の言語",
+  sessionJapaneseLabel: "日本語",
+  sessionStartButton: "セッションを開始する",
+  sessionEndButton: "セッションを終了",
+  sessionEndConfirm:
+    "セッションを終了しますか？会話の記録はアプリに残りません。",
+  sessionStatusActive: "セッション中",
+  sessionStatusSetup: "開始前",
+  sessionConsentStaffTitle: "スタッフ側の確認",
+  sessionConsentWorkerTitle: "相手側の確認",
+  sessionConsentRequired: "両方の同意が必要です",
+  sessionLockedNote: "セッション中は、モデルと言語を変更できません。",
+  sessionMicLabel: "音声入力",
+  sessionListeningLabel: "聞き取り中…",
+  sessionAsrUnsupported:
+    "このブラウザでは音声入力が使えません。文字で入力してください。",
+  // Recognition failure guidance, one per Web Speech error
+  // code: the generic "could not recognize" hides the cause,
+  // and each cause has a different fix the operator can make.
+  sessionAsrErrorNotAllowed:
+    "マイクの使用が許可されていません。ブラウザのアドレスバーのマイク設定で、このサイトのマイクを許可してください。",
+  sessionAsrErrorServiceNotAllowed:
+    "音声認識サービスが許可されていません。Windowsの設定で「オンライン音声認識」をオンにしてください。",
+  sessionAsrErrorNetwork:
+    "音声認識サービスに接続できませんでした。ネットワーク接続を確認してもう一度お試しください。",
+  sessionAsrErrorNoMic:
+    "マイクが見つかりません。マイクの接続を確認してください。",
+  sessionAsrErrorNoSpeech:
+    "音声が聞き取れませんでした。もう一度お試しください。",
+  sessionMicPromptNote:
+    "セッション開始時に、ブラウザがマイクの許可を求めることがあります。その場合は「許可」を選んでください。",
+  sessionMaterialLabel: "表示中のスライド",
+  sessionDeckLabel: "教材",
+  kyouikuQaOpenButton: "通訳ポップアップを開く",
+  kyouikuQaTitle: "質問・相談（通訳ポップアップ）",
+  kyouikuQaCloseButton: "閉じる",
+  kyouikuQaIntro:
+    "表示中のスライドについての質問や相談を、通訳しながら話せます。スライドの文章と画像が、会話の文脈として使われます。",
+  sessionAutoReadLabel: "新しい翻訳を自動で読み上げる",
+  sessionRevertButton: "元の文で翻訳し直す",
+  sessionOriginalLabel: "元の表現",
+  sessionTranscriptEmpty: "まだ会話がありません",
+  sessionStripLabel: "お知らせ",
+  sessionInputPlaceholder: "話した内容がここに表示されます",
   productHomeLead: "利用するサービスを選んでください。",
-  // GC-06 layer 1: a free-tier account has provably never
-  // bought credit, so paid models are disabled outright for it.
-  freeTierNotice:
-    "このアカウントにはクレジットがありません、無料モデルのご利用のみ。有料モデルを使うには、クレジットを追加してください。",
   creditFloorNotice:
     "クレジット残高が少なくなりました。有料モデルを使うには、クレジットを追加するか、無料モデルに切り替えてください。",
   mendanIntro:
-    "面談コネクトは、スタッフと外国人スタッフの面談を、音声と文字で双方向に翻訳する製品です。現在、公開に向けて準備中です。",
+    "スタッフと外国人スタッフの面談を、音声と文字で双方向に翻訳するサービスです。",
   mendanPrinciples: [
     {
       title: "開始前に、双方が同意します",
@@ -35,7 +142,7 @@ export const ja = {
     },
     {
       title: "通訳の代わりではなく、補助です",
-      text: "面談コネクトは通訳の補助ツールです。正式な場面では、人の通訳とあわせてご利用ください。",
+      text: "面談は通訳の補助ツールです。正式な場面では、人の通訳とあわせてご利用ください。",
     },
   ],
   backToTopLabel: "トップへ戻る",
@@ -44,26 +151,23 @@ export const ja = {
   // box and above the translate button as the input helper text.
   gatePrivacyWarning: "個人情報・社内機密は入力しないでください。",
 
-  // Context bar (labels from the PRD section 6 layout)
-  industryLabel: "業種",
-  industryValue: "自動車",
-  // The dropdown's unselected prompt : the industry
-  // became a required choice like division and topic — translation
-  // stays disabled while this prompt is showing.
-  industryPlaceholder: "業種を選択",
-  // Shown as a disabled dropdown entry: the industry groundwork for
-  // future support; automotive is the only working industry today.
-  industryFoodProcessingSoon: "食品加工（準備中）",
-  // "Coming soon" industries; the
-  // manufacturing entry was renamed to 工業製品製造):
-  // industrial-product manufacturing, construction, food
-  // processing, others. All non-automotive entries stay disabled
-  // placeholders.
-  industryManufacturingSoon: "工業製品製造（準備中）",
-  industryConstructionSoon: "建設（準備中）",
-  industryOthersSoon: "その他（準備中）",
+  // Desktop-only notice (GC-16): the full screen a phone or
+  // tablet sees instead of the app. Draft wording, like the
+  // other check notices, until the operator reviews it.
+  deviceNoticeTitle: "このアプリはパソコン専用です",
+  deviceNoticeBody:
+    "職場コネクトは、パソコンでの利用を前提に設計されています。スマートフォン・タブレットからはご利用いただけません。お手数ですが、パソコンのブラウザからアクセスしてください。",
+
+  // Context bar (labels from the PRD section 6 layout). There is
+  // no separate industry field: the operator writes the industry
+  // and workplace into the division field itself, following the
+  // placeholder's pattern, so the model receives both as context.
+  // The context bar's label names both halves of the merged
+  // field; divisionLabel alone stays in use where a plain
+  // division is meant (decks, sessions, the print sheet).
+  contextDivisionLabel: "業種・部署",
   divisionLabel: "部署",
-  divisionPlaceholder: "例：組立",
+  divisionPlaceholder: "例：自動車工場・組立課",
   // Division and topic are required . The marker is a small red superscript asterisk that
   // ContextBar renders next to these two labels — it replaced the
   // （必須） suffix the same evening so the context bar, including
@@ -74,7 +178,12 @@ export const ja = {
   // Input panel
   sourceLabel: "日本語（原文）",
   inputPlaceholder: "内容が正しく伝わるよう、文脈を含めて入力してください",
-  helperText: "個人情報・社内機密は入力しないでください",
+  // Speech-to-text in the source composer: the same browser
+  // recognition the conversation sessions use, dictating
+  // Japanese into the input box.
+  voiceInputLabel: "音声入力",
+  voiceListeningLabel: "聞き取り中…",
+  voiceErrorGeneric: "音声入力に失敗しました",
   charUnit: "文字",
   translateButton: "翻訳する",
 
@@ -85,26 +194,55 @@ export const ja = {
   statusTranslated: "翻訳済み",
   statusStale: "要再翻訳",
 
-  // Save button (from the PRD section 6 layout) and the save dialog
-  //. The button both saves a new card and edits the
-  // active one, and its label says so.
-  saveButton: "保存・編集",
-  // No longer a bare title: the heading is the guidance itself
-  // — select a card, enter a title, save.
-  saveDialogTitle: "空のカードを選択し、タイトルを入力して保存してください。",
-  // The title became required (was 任意）.
+  // Saving to a card is one click on the カードに保存 button:
+  // the current editor content becomes a new card at once,
+  // with no dialog. Titles are set afterwards from the card's
+  // own 編集 dialog, which also carries the delete action.
+  saveToCardButton: "カードに保存",
+  cardEditButton: "編集",
+  cardEditDialogTitle: "カードを編集",
+  // The title is required in the edit dialog (an untitled
+  // card is hard to tell apart from the others).
   titleLabel: "タイトル（必須）",
-  overwriteWarning: "このスロットには既にカードが保存されています。",
-  overwriteButton: "上書きする",
-  clearButton: "空にする",
-  clearConfirmMessage: "このカードを空にしますか？",
   saveConfirmButton: "保存する",
+  // The dynamic card list: the empty state, the cap, and
+  // deleting the card being edited (from inside its edit
+  // dialog).
+  cardUntitled: "（タイトルなし）",
+  cardsEmptyText: "カードはまだありません",
+  cardsLimitMessage: "カードの上限（50件）に達しています",
+  cardDeleteButton: "このカードを削除",
+  cardDeleteConfirmMessage:
+    "このカードを削除しますか？保存した翻訳結果も消えます。",
   cancelButton: "キャンセル",
+  // The single button of a notice dialog (import errors and
+  // the like), shown by the shared modal instead of the
+  // browser's alert.
+  confirmOkButton: "OK",
+
+  // Card import/export (CHO-14): the buttons sit beside
+  // 保存・編集 in the input panel. Download offers a JSON file
+  // (backup / move to another device, uploadable again) or a
+  // PDF (print view, one-way). Upload accepts the JSON file
+  // only and replaces every current card after a confirmation.
+  // The labels use the everyday words ダウンロード /
+  // アップロード rather than the loanwords エクスポート /
+  // インポート, so factory staff meet familiar terms.
+  exportButton: "ダウンロード",
+  importButton: "JSONをアップロード",
+  exportJsonLabel: "JSONをダウンロード",
+  exportPdfLabel: "PDFをダウンロード",
+  importConfirmMessage:
+    "アップロードすると、現在のカードはすべてファイルの内容に置き換わります。よろしいですか？",
+  importErrorMessage:
+    "ファイルを読み込めませんでした。ダウンロードしたJSONファイルを選択してください。",
+  // Heading of the print-only sheet the PDF export prints.
+  printSheetTitle: "翻訳結果一覧",
 
   // Delete session (the button name is the PRD's own term)
   deleteSessionButton: "セッションを削除",
   deleteSessionConfirmMessage:
-    "セッションを削除しますか？保存したカードと入力内容はすべて消えます。",
+    "セッションを削除しますか？保存したカードと教材デッキ、入力内容はすべて消えます。",
   deleteConfirmButton: "削除する",
 
   // Shown in the context bar during the last hour before the
@@ -115,7 +253,7 @@ export const ja = {
   // Shown when sessionStorage refuses a write (storage quota handling)
   storageErrorMessage: "保存できませんでした（ストレージ容量不足）",
 
-  // Guidance line above the card slots .
+  // Guidance line above the card list.
   cardsGuideText: "翻訳結果は、以下のカードに保存できます。",
 
   // API-key gate. The consent label and the start
@@ -129,9 +267,8 @@ export const ja = {
     "APIキーには上限額（キーリミット）の設定をおすすめします。キーの残り枠が少なくなると、有料モデルは自動で停止します。",
     // The free-model exception, stated before the operator starts
     //; it sits directly under the paid-model line above.
-    "無料モデルを選んだ場合、入力した文章が提供元の学習に利用される場合があります。",
-    "入力したAPIキーは、このブラウザのCookieにのみ保存されます（セッションの有効期間は24時間）。本アプリのサーバーやログに保存されることはなく、入力後に画面へ表示されることもありません。",
-    "APIキーのセッションは24時間で自動的に終了します。終了後は、APIキーを入力し直すだけで再開できます。共有のパソコンをご利用の場合は、作業の終了時に必ず「セッションを削除」を押してください。",
+    "無料モデルを選んだ場合、入力した文章（教育では画像も含みます）が提供元の学習に利用される場合があります。",
+    "入力したAPIキーは、このブラウザのCookieにのみ保存されます（有効期間は24時間）。本アプリのサーバーやログに保存されることはなく、入力後に画面へ表示されることもありません。共有のパソコンをご利用の場合は、作業の終了時に必ず「セッションを削除」を押してください。",
   ],
   getKeyButton: "OpenRouterでキーを取得・確認する",
   // Separator between the start button and the key button, which
@@ -152,26 +289,12 @@ export const ja = {
     "朝礼での連絡事項を、スタッフ一人ひとりの母国語にその場で翻訳し、モニターにそのまま表示できるWebアプリです。",
   homeFeatures: [
     {
-      title: "7言語から選んで一括翻訳",
-      text: "英語・ベトナム語・インドネシア語・ポルトガル語・中国語・タガログ語・ミャンマー語の７言語から、最大4言語を選んで、一度の操作でまとめて翻訳します。",
-    },
-    {
-      title: "カードに保存して再利用",
-      text: "準備した連絡事項は、カードとして保存できます。次回の朝礼では、カードを選ぶだけですぐに表示できます。",
-    },
-    {
       // Privacy by design: nothing typed is stored on the
       // app's server, and the key lives only in the
-      // operator's own browser.
+      // operator's own browser. This is the landing's closing
+      // block, after the three products.
       title: "プライバシーを守る設計",
       text: "入力した文章が、本アプリのサーバーに保存されることはありません。APIキーはお使いのブラウザにのみ保存されます。",
-    },
-    {
-      // The uncertainty feature: when the context is unclear, the
-      // AI points out what needs confirming, like an AI
-      // interpreter would.
-      title: "確認が必要な点",
-      text: "文脈があいまいな点があると、AIが「確認が必要な点」として知らせます。AI通訳のように確認を促すので、伝わり違いを防げます。",
     },
   ],
   // Bottom line of the home screen: the rotating provider logos
@@ -209,9 +332,8 @@ export const ja = {
   gatePrivacyNotes: [
     "本アプリは、入力した文章・翻訳結果・カードの内容をサーバーに保存しません。企業の情報と機密を守るための仕様です。",
     "翻訳のため、入力した文章はOpenRouterを通じてAIモデルへ送信されます。送信された文章が本アプリ側に蓄積・保存されることはありません。",
-    "作業データは、すべてこのブラウザの中にのみ保持されます。「セッションを削除」を押すと、APIキー・カード・入力内容がこのブラウザから消去されます。",
-    "カードに保存した内容は、APIキーのセッション（24時間）が終了しても消えません。再度APIキーを入力すれば、そのまま使い続けられます。",
-    "残しておきたい翻訳結果は、念のためメモ帳やWordなど、別の文書にもコピーして保存してください。カードの内容が消えるのは、「セッションを削除」を押した場合のみです。",
+    "作業データは、すべてこのブラウザの中にのみ保持されます。「セッションを削除」を押すと、APIキー・カード・教材デッキ・入力内容がこのブラウザから消去されます。",
+    "カードに保存した内容は、APIキーのセッション（24時間）が終了しても消えません。再度APIキーを入力すれば、そのまま使い続けられます。残しておきたい翻訳結果は、念のためメモ帳やWordなど、別の文書にもコピーして保存してください。",
   ],
   consentLabel: "上記の注意事項を理解しました",
   apiKeyLabel: "APIキー",
@@ -249,8 +371,8 @@ export const ja = {
   // context bar (line 1 over line 2); the full labels above
   // remain its accessible name.
   sidebarToggleLine1: "入力欄",
-  sidebarHideLine2: "（隠す）",
-  sidebarShowLine2: "（表示）",
+  sidebarHideLine2: "[ 隠す ]",
+  sidebarShowLine2: "[ 表示 ]",
   // The panel language dropdown's unselected entry :
   // a panel in this state is never translated.
   panelLangSelectPrompt: "言語を選択",
@@ -303,22 +425,13 @@ export const ja = {
   modelChipValue: "割安",
   modelChipRecommended: "おすすめ",
   // One-line descriptions under a model's name in the picker, keyed
-  // by model id. Only GPT-6 Luna carries one: a label describing
-  // what it offers over Gemma 4, since it costs more.
-  modelPickerNotes: {
-    // Shortened at only the
-    // price-tier phrase remains, shown beside the slug in the same
-    // small size (the longer praise sentence was removed).
-    "openai/gpt-6-luna": "Gemma 4より高価格帯のモデル",
-  } as Record<string, string>,
-  // Chip for a model that reasons before answering (GPT-6 Luna:
-  // its reasoning tokens were measured in the review).
-  modelChipReasoning: "推論",
+  // by model id. No model currently carries one.
+  modelPickerNotes: {} as Record<string, string>,
   // Always-visible warning strip on the main screen while the free
   // model is the selected one: choosing that model is the
   // one case where the provider may train on the input text.
   freeModelWarning:
-    "無料モデル使用中：入力した文章は、提供元が学習に利用される場合があります。機密情報は入力しないでください。",
+    "無料モデル使用中：入力内容が学習に利用されることがあります。 個人情報・社内機密は入力しないでください。",
   // Shown in a panel INSTEAD of its translate action when the
   // selected model does not support the panel's language;
   // "{language}" is replaced with the language's Japanese UI name.
@@ -327,10 +440,10 @@ export const ja = {
   unsupportedLanguageNotice:
     "このモデルは{language}に対応していないため、この言語は翻訳できません。",
 
-  // Usage display.
+  // Usage meter labels (GC-05): today's usage for an uncapped
+  // key, or the key's remaining allowance for a capped one —
+  // labelled as the key's remainder, never an account balance.
   usageRemainingLabel: "残り",
-  // GC-06 honest label: the capped-key figure is the KEY's
-  // remaining allowance, not the account balance.
   usageKeyRemainingLabel: "キー残枠",
   usageTodayLabel: "本日利用額",
 

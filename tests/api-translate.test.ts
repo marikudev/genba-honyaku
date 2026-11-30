@@ -221,10 +221,18 @@ describe("POST /api/translate (mock LLM)", () => {
     const accepted = await POST(
       translateRequest({
         ...validBody,
-        model: "google/gemma-4-31b-it",
+        model: "openai/gpt-6-luna",
       }),
     );
     expect(accepted.status).toBe(200);
+
+    const acceptedParticleFree = await POST(
+      translateRequest({
+        ...validBody,
+        model: "particle-ai/particle-1:free",
+      }),
+    );
+    expect(acceptedParticleFree.status).toBe(200);
 
     const acceptedLuna = await POST(
       translateRequest({
@@ -236,6 +244,7 @@ describe("POST /api/translate (mock LLM)", () => {
 
     for (const model of [
       "openai/gpt-4o",
+      "google/gemma-4-31b-it",
       "google/gemma-4-31b-it:free",
       "google/gemma-3-27b-it",
       "google/gemma-3-27b-it ",
@@ -424,7 +433,7 @@ describe("POST /api/translate — GC-06 free-tier server gate", () => {
   it("rejects a paid model for a free-tier account before any model call", async () => {
     const fetchMock = stubUpstream(true);
     const response = await POST(
-      translateRequest({ ...validBody, model: "google/gemma-4-31b-it" }),
+      translateRequest({ ...validBody, model: "openai/gpt-6-luna" }),
     );
     expect(response.status).toBe(402);
     expect(await response.json()).toEqual({ error: "credits_or_quota" });
@@ -435,7 +444,7 @@ describe("POST /api/translate — GC-06 free-tier server gate", () => {
   it("lets a paid model through for an account that bought credit", async () => {
     stubUpstream(false);
     const response = await POST(
-      translateRequest({ ...validBody, model: "google/gemma-4-31b-it" }),
+      translateRequest({ ...validBody, model: "openai/gpt-6-luna" }),
     );
     expect(response.status).toBe(200);
   });
@@ -453,6 +462,19 @@ describe("POST /api/translate — GC-06 free-tier server gate", () => {
     // The free path never even consults the key endpoint.
     const urls = fetchMock.mock.calls.map(([url]) => String(url));
     expect(urls.some((url) => url.includes("/api/v1/key"))).toBe(false);
+
+    // The second free model is never blocked either.
+    const fetchMock2 = stubUpstream(true);
+    const response2 = await POST(
+      translateRequest({
+        ...validBody,
+        langs: ["id"],
+        model: "particle-ai/particle-1:free",
+      }),
+    );
+    expect(response2.status).toBe(200);
+    const urls2 = fetchMock2.mock.calls.map(([url]) => String(url));
+    expect(urls2.some((url) => url.includes("/api/v1/key"))).toBe(false);
   });
 
   it("fails open when the free-tier check cannot be answered", async () => {
@@ -482,7 +504,7 @@ describe("POST /api/translate — GC-06 free-tier server gate", () => {
       }),
     );
     const response = await POST(
-      translateRequest({ ...validBody, model: "google/gemma-4-31b-it" }),
+      translateRequest({ ...validBody, model: "openai/gpt-6-luna" }),
     );
     expect(response.status).toBe(200);
   });

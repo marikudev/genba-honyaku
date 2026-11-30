@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AccessGate } from "@/components/AccessGate";
+import { useConfirmDialog } from "@/components/ConfirmDialog";
 import { CardSidebar } from "@/components/CardSidebar";
+import { CardsPrintSheet } from "@/components/CardsPrintSheet";
 import { ContextBar } from "@/components/ContextBar";
 import { InputPanel } from "@/components/InputPanel";
-import { ModelPicker } from "@/components/ModelPicker";
 import { OutputPanel } from "@/components/OutputPanel";
-import { SaveCardDialog } from "@/components/SaveCardDialog";
+import { CardEditDialog } from "@/components/CardEditDialog";
 import { useCards } from "@/hooks/useCards";
 import { useEditorDraft } from "@/hooks/useEditorDraft";
 import { useGateSession } from "@/hooks/useGateSession";
@@ -18,18 +19,27 @@ import {
   clearAllChoureiData,
   getCard,
   isSameSource,
+  MAX_CARDS,
+  reorderCards,
   type CardData,
   type CardSource,
   type PanelCount,
   type PanelLangSelection,
 } from "@/lib/cards";
+import { clearAllDecks } from "@/lib/deck-store";
+import {
+  buildCardsExportJson,
+  cardsExportFileName,
+  parseCardsImport,
+} from "@/lib/card-transfer";
 import { hasProhibition } from "@/lib/checks";
 import { ja } from "@/lib/i18n/ja";
 import { LANGUAGE_CODES, type LanguageCode } from "@/lib/languages";
 import { paidModelsBlocked } from "@/hooks/useUsageMeter";
 import { getLlmModel, isLlmModelId } from "@/lib/models";
+import { validateSourceText } from "@/lib/validate";
 
-// The 朝礼コネクト workspace (route /chourei), as a composition.
+// The 朝礼 workspace (route /chourei), as a composition.
 //
 // The state and logic live in focused hooks under hooks/,
 // each documented at its top; this component wires them
@@ -59,6 +69,7 @@ import { getLlmModel, isLlmModelId } from "@/lib/models";
 
 export default function ChoureiPage() {
   const session = useGateSession();
+  const { askConfirm, askNotify, confirmDialog } = useConfirmDialog();
   const cardsState = useCards();
   const draft = useEditorDraft();
 
@@ -90,7 +101,7 @@ export default function ChoureiPage() {
     }),
     sourceRef: draft.sourceRef,
     getModel: () => draft.model,
-    getActiveSlot: () => draft.activeSlotRef.current,
+    getActiveCardId: () => draft.activeCardIdRef.current,
     onWriteBack: cardsState.writeBack,
     onUnauthorized: expireSession,
     onSettled: () => {
@@ -98,8 +109,9 @@ export default function ChoureiPage() {
     },
   });
 
-  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
-  const modelSelectId = useId();
+  // The card whose edit dialog is open (title + delete), or
+  // null. Saving to a card needs no dialog any more.
+  const [editingCardId, setEditingCardId] = useState<string | null>(null);
 
   // remove every chourei:* key and reset all state. The
   // logout call is AWAITED before the gate is shown: a
@@ -122,6 +134,9 @@ export default function ChoureiPage() {
     // behind on a shared computer is exactly what session
     // deletion exists to prevent.
     clearAllChoureiData(window.localStorage);
+    // GC-04: the 教育 decks (browser database) are wiped
+    // by the same delete, in every tab.
+    void clearAllDecks();
     // The draft hook's state resets would immediately re-store
     // an empty draft; suppress exactly that one write.
     draft.suppressNextStore();
@@ -130,7 +145,7 @@ export default function ChoureiPage() {
     session.clear();
     translation.reset();
     meter.resetUsage();
-    setSaveDialogOpen(false);
+    setEditingCardId(null);
     // A deliberate delete ends the whole visit, not just the
     // workspace session: navigate to the umbrella home (/) so
     // the operator restarts there — after passing the gate
@@ -140,19 +155,53 @@ export default function ChoureiPage() {
     window.location.assign("/");
   };
 
+  // Drag and drop in the sidebar: the panel reports the
+  // dragged card's id and the insertion index it was
+  // dropped at; lib/cards reorderCards does the index
+  // maths. The editor's active pointer needs no adjustment
+  // here at all — it holds the active card's id, not its
+  // position, so a reorder can never move the pointer onto
+  // a different card.
+  const handleReorderCard = (cardId: string, insertIndex: number) => {
+    const current = cardsState.cards;
+    const index = current.findIndex((card) => card.id === cardId);
+    if (index < 0) {
+      return;
+    }
+    const next = reorderCards(current, index, insertIndex);
+    if (next.every((card, i) => card === current[i])) {
+      return;
+    }
+    cardsState.replaceAll(next);
+  };
+
+  // The keyboard path (arrow keys on a focused row): swap
+  // with the neighbour, expressed through the same
+  // insertion maths — one step down is an insertion two
+  // positions ahead, one step up is one position back.
+  // Out-of-range targets come back unchanged from
+  // reorderCards.
+  const handleMoveCard = (cardId: string, direction: -1 | 1) => {
+    const index = cardsState.cards.findIndex((card) => card.id === cardId);
+    if (index < 0) {
+      return;
+    }
+    handleReorderCard(cardId, direction === 1 ? index + 2 : index - 1);
+  };
+
   // Loading a card never calls the network: the editor
   // takes the card's text and context, and its stored results —
   // when they belong to the card's current sentence — are shown
   // again exactly as they were saved.
-  const handleLoadCard = (slotIndex: number) => {
-    const card = getCard(cardsState.cards, slotIndex);
+  const handleLoadCard = (cardId: string) => {
+    const card = getCard(cardsState.cards, cardId);
     if (!card) {
       return;
     }
     draft.setText(card.text);
     draft.setDivision(card.division);
     draft.setTopic(card.topic);
-    draft.setActiveSlot(slotIndex);
+    draft.setActiveCardId(cardId);
     // Stored results belong to the card's sentence; a card
     // whose context fields drifted from translatedSource still
     // shows them as long as the sentence itself is the one that
@@ -206,7 +255,9 @@ export default function ChoureiPage() {
     }
   };
 
-  const handleSaveCard = (slotIndex: number, title: string) => {
+  // The card data a save stores, computed from the editor
+  // and the last translation.
+  const buildSaveData = (title: string): Omit<CardData, "id"> => {
     // Translation results follow the editor content — but ONLY
     // when they were produced for exactly the source being
     // saved. Carrying results across an edit (even a
@@ -248,19 +299,135 @@ export default function ChoureiPage() {
             translatedSource: lastResult.source,
           }
         : { results: {}, translatedSource: null };
-    const data: CardData = { ...current, title, ...carried };
-    cardsState.saveAt(slotIndex, data);
-    draft.setActiveSlot(slotIndex);
-    setSaveDialogOpen(false);
+    return { ...current, title, ...carried };
   };
 
-  const handleClearSlot = (slotIndex: number) => {
-    cardsState.clearAt(slotIndex);
-    if (draft.activeSlot === slotIndex) {
-      draft.setActiveSlot(null);
+  // The カードに保存 button: the current editor content
+  // becomes a new card at once — no dialog, no title yet
+  // (the title is set afterwards from the card's own 編集
+  // dialog). The editor points at the new card from now on.
+  // Nothing valid to save (empty or invalid text) means the
+  // click does nothing; at the list cap the operator is
+  // told instead of the work vanishing silently.
+  const handleSaveToCard = () => {
+    if (!validateSourceText(draft.text).isValid) {
+      return;
+    }
+    const created = cardsState.addNew(buildSaveData(""));
+    if (created === null) {
+      void askNotify(ja.cardsLimitMessage);
+      return;
+    }
+    draft.setActiveCardId(created.id);
+  };
+
+  // The card the edit dialog is working on.
+  const editingCard =
+    editingCardId !== null
+      ? getCard(cardsState.cards, editingCardId)
+      : null;
+
+  // Renaming writes only the title: a card's content is
+  // edited by loading the card into the editor, never here.
+  const handleEditSave = (title: string) => {
+    if (editingCard === null) {
+      return;
+    }
+    cardsState.updateExisting(editingCard.id, {
+      ...editingCard,
+      title,
+    });
+    setEditingCardId(null);
+  };
+
+  // Card import/export (CHO-14). Export JSON downloads the
+  // whole set as one file (backup / device move); export PDF
+  // prints the print-only sheet (the workspace root is
+  // print:hidden, the sheet is print-only); import reads a
+  // JSON file, validates it in lib/card-transfer, and — after
+  // the operator confirms the replacement — swaps the set.
+  const handleExportJson = () => {
+    const now = new Date();
+    const blob = new Blob(
+      [buildCardsExportJson(cardsState.cards, now)],
+      { type: "application/json" },
+    );
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = cardsExportFileName(now);
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // The print sheet mounts only for the duration of a PDF
+  // export: it duplicates the cards' texts by design, so
+  // keeping it in the page permanently would double every
+  // text for assistive technology (and for tests). The
+  // afterprint event unmounts it again.
+  const [printing, setPrinting] = useState(false);
+
+  const handleExportPdf = () => {
+    setPrinting(true);
+  };
+
+  useEffect(() => {
+    if (!printing) {
+      return;
+    }
+    const done = () => {
+      setPrinting(false);
+    };
+    window.addEventListener("afterprint", done);
+    window.print();
+    return () => {
+      window.removeEventListener("afterprint", done);
+    };
+  }, [printing]);
+
+  const handleImportFile = (file: File) => {
+    void file
+      .text()
+      .then(async (text) => {
+        const result = parseCardsImport(text);
+        if (!result.ok) {
+          await askNotify(ja.importErrorMessage);
+          return;
+        }
+        if (
+          !(await askConfirm({
+            message: ja.importConfirmMessage,
+            confirmLabel: ja.importButton,
+          }))
+        ) {
+          return;
+        }
+        cardsState.replaceAll(result.cards);
+        // The imported set has its own ids; the editor's
+        // pointer referred to the replaced set, so it is
+        // released rather than left dangling.
+        draft.setActiveCardId(null);
+        translation.setLastResult(null);
+      })
+      .catch(() => {
+        void askNotify(ja.importErrorMessage);
+      });
+  };
+
+  // Deleting the card being edited (from its edit dialog,
+  // behind its confirmation): the list loses the card, and
+  // when it was the card in the editor, the editor lets go
+  // of it too.
+  const handleEditDelete = () => {
+    if (editingCard === null) {
+      return;
+    }
+    cardsState.removeById(editingCard.id);
+    if (draft.activeCardId === editingCard.id) {
+      draft.setActiveCardId(null);
       translation.setLastResult(null);
     }
-    setSaveDialogOpen(false);
+    setEditingCardId(null);
   };
 
   // Until every storage read has finished, render nothing:
@@ -281,14 +448,6 @@ export default function ChoureiPage() {
       </div>
     );
   }
-
-  const firstEmptySlot = cardsState.cards.findIndex((card) => card === null);
-  const defaultSaveSlot =
-    draft.activeSlot ?? (firstEmptySlot >= 0 ? firstEmptySlot : 0);
-  const activeCard =
-    draft.activeSlot !== null
-      ? getCard(cardsState.cards, draft.activeSlot)
-      : null;
 
   const currentSource: CardSource = {
     text: draft.text,
@@ -352,136 +511,139 @@ export default function ChoureiPage() {
       (code) => applicableResult.entries[code]?.ok === true,
     );
 
-  // 部署 and 話題 are required, and the 業種 choice joined
-  // them. Every translate action — main button and
-  // per-panel buttons alike — stays disabled until all three are
-  // set. Saving cards is not gated: a draft card may be prepared
-  // first.
+  // 部署 and 話題 are required (the division field also carries
+  // the industry and workplace, written into the same free
+  // text). Every translate action — main button and per-panel
+  // buttons alike — stays disabled until both are set. Saving
+  // cards is not gated: a draft card may be prepared first.
   const contextMissing =
-    draft.industry === "" ||
-    draft.division.trim() === "" ||
-    draft.topic.trim() === "";
+    draft.division.trim() === "" || draft.topic.trim() === "";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <>
+    <div className="flex min-h-0 flex-1 flex-col print:hidden">
       <ContextBar
-        industry={draft.industry}
-        onIndustryChange={draft.setIndustry}
+        model={draft.model}
+        onModelChange={draft.setModel}
+        paidDisabled={paidBlocked}
         division={draft.division}
         topic={draft.topic}
         onDivisionChange={draft.setDivision}
         onTopicChange={draft.setTopic}
         onDeleteSession={handleDeleteSession}
-        panelCount={draft.panelCount}
-        onPanelCountChange={draft.setPanelCount}
-        sidebarHidden={draft.sidebarHidden}
-        onToggleSidebar={() => {
-          draft.setSidebarHidden(!draft.sidebarHidden);
-        }}
         sessionWarning={session.sessionWarning}
+        usageParts={meter.usageParts}
       />
       {freeModelActive ? (
-        <p className="bg-coal px-4 py-2 text-sm font-semibold text-white">
+        <p className="px-3 py-1.5 text-[13px] font-semibold text-red-700">
           ⚠ {ja.freeModelWarning}
         </p>
       ) : null}
       {cardsState.storageError ? (
-        <p className="bg-red-100 px-4 py-2 text-sm font-semibold text-red-800">
+        <p role="alert" className="bg-red-100 px-4 py-2 text-sm font-semibold text-red-800">
           {ja.storageErrorMessage}
         </p>
       ) : null}
       {translation.translateError ? (
-        <p className="bg-red-100 px-4 py-2 text-sm font-semibold text-red-800">
+        <p role="alert" className="bg-red-100 px-4 py-2 text-sm font-semibold text-red-800">
           {translation.translateError}
         </p>
       ) : null}
       {meter.usageExhausted ? (
-        <p className="bg-red-100 px-4 py-2 text-sm font-semibold text-red-800">
+        <p role="alert" className="bg-red-100 px-4 py-2 text-sm font-semibold text-red-800">
           {ja.errors.credits_or_quota}
         </p>
       ) : null}
-      {meter.freeTierBlocksPaid ? (
-        <p className="bg-coal px-4 py-2 text-sm font-semibold text-white">
-          ⚠ {ja.freeTierNotice}
-        </p>
-      ) : (meter.creditFloorHit || translation.paidLocked) &&
-        !freeModelActive ? (
+      {(meter.creditFloorHit || translation.paidLocked) &&
+      !freeModelActive ? (
         <p className="bg-coal px-4 py-2 text-sm font-semibold text-white">
           ⚠ {ja.creditFloorNotice}
         </p>
       ) : null}
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:flex-row lg:overflow-hidden">
-        {/* Left column : model picker, then
-            the input (with the usage meter in its header row),
-            then the cards — so on the big chourei monitor the
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 lg:flex-row lg:overflow-hidden">
+        {/* Left column : the input composer, then the card
+            sidebar with the save button and the card utility
+            controls — so on the big chourei monitor the
             translations get the whole right side, stacked
-            full-width. In display mode (sidebarHidden) the whole
-            column gives way to the narrow card rail: the panels
-            take the freed width and any card can still be loaded
-            by number. */}
+            full-width. In display mode (sidebarHidden) the
+            whole column gives way to the narrow card rail:
+            the panels take the freed width and any card can
+            still be loaded by number. The rail's top button
+            brings the input column back. */}
         {draft.sidebarHidden ? (
           <CardSidebar
             variant="rail"
             cards={cardsState.cards}
-            activeSlot={draft.activeSlot}
+            activeCardId={draft.activeCardId}
             onLoadCard={handleLoadCard}
+            onReorderCard={handleReorderCard}
+            onMoveCard={handleMoveCard}
+            onSaveCard={handleSaveToCard}
+            canSave={validateSourceText(draft.text).isValid}
+            canAdd={cardsState.cards.length < MAX_CARDS}
+            onEditCard={setEditingCardId}
+            onExportJson={handleExportJson}
+            onExportPdf={handleExportPdf}
+            onImportFile={handleImportFile}
+            exportDisabled={cardsState.cards.length === 0}
+            panelCount={draft.panelCount}
+            onPanelCountChange={draft.setPanelCount}
+            onHideSidebar={() => {
+              draft.setSidebarHidden(true);
+            }}
+            onShowInput={() => {
+              draft.setSidebarHidden(false);
+            }}
           />
         ) : (
-          <div className="flex shrink-0 flex-col gap-4 lg:min-h-0 lg:w-[400px]">
-          <div className="flex items-start gap-2">
-            <label
-              htmlFor={modelSelectId}
-              className="pt-2 text-sm font-semibold"
-            >
-              {ja.llmLabel}
-            </label>
-            {/* Rich listbox picker:
-                provider logo, friendly name, badges. */}
-            <ModelPicker
-              id={modelSelectId}
-              value={draft.model}
-              onChange={draft.setModel}
-              paidDisabled={paidBlocked}
+          <div className="flex shrink-0 flex-col gap-3 lg:min-h-0 lg:w-[380px]">
+            <InputPanel
+              text={draft.text}
+              onTextChange={draft.setText}
+              onTranslate={() => {
+                void translation.translateLangs([...selectedVisibleLangs]);
+              }}
+              translating={translation.translating}
+              onCancel={translation.cancel}
+              translateLabel={
+                allVisibleCovered ? ja.translatedButton : undefined
+              }
+              translateDisabled={
+                allVisibleCovered ||
+                meter.usageExhausted ||
+                floorBlocksPaid ||
+                !isLlmModelId(draft.model) ||
+                selectedVisibleLangs.length === 0 ||
+                contextMissing
+              }
             />
-          </div>
-
-          <InputPanel
-            text={draft.text}
-            onTextChange={draft.setText}
-            onTranslate={() => {
-              void translation.translateLangs([...selectedVisibleLangs]);
-            }}
-            onSave={() => {
-              setSaveDialogOpen(true);
-            }}
-            translating={translation.translating}
-            onCancel={translation.cancel}
-            translateLabel={
-              allVisibleCovered ? ja.translatedButton : undefined
-            }
-            translateDisabled={
-              allVisibleCovered ||
-              meter.usageExhausted ||
-              floorBlocksPaid ||
-              !isLlmModelId(draft.model) ||
-              selectedVisibleLangs.length === 0 ||
-              contextMissing
-            }
-            usageParts={meter.usageParts}
-          />
 
             <CardSidebar
               cards={cardsState.cards}
-              activeSlot={draft.activeSlot}
+              activeCardId={draft.activeCardId}
               onLoadCard={handleLoadCard}
+              onReorderCard={handleReorderCard}
+              onMoveCard={handleMoveCard}
+              onSaveCard={handleSaveToCard}
+              canSave={validateSourceText(draft.text).isValid}
+              canAdd={cardsState.cards.length < MAX_CARDS}
+              onEditCard={setEditingCardId}
+              onExportJson={handleExportJson}
+              onExportPdf={handleExportPdf}
+              onImportFile={handleImportFile}
+              exportDisabled={cardsState.cards.length === 0}
+              panelCount={draft.panelCount}
+              onPanelCountChange={draft.setPanelCount}
+              onHideSidebar={() => {
+                draft.setSidebarHidden(true);
+              }}
             />
           </div>
         )}
 
-        <section className="flex min-w-0 flex-1 flex-col gap-4 lg:min-h-0">
+        <section className="flex min-w-0 flex-1 flex-col gap-3 lg:min-h-0">
           {/* The model's uncertainty list sits ABOVE the
-              panels, level with the model picker in the input
-              column: the operator is meant to notice it first and
+              panels, at the top of the panel column: the operator is meant to notice it first and
               complete the Japanese source text, so the finished
               context reaches the workers — below the panels it was
               too easy to read past. Warning styling: bold red with
@@ -551,25 +713,26 @@ export default function ChoureiPage() {
             </p>
           ) : null}
           {applicableResult && applicableResult.glossarySkipped > 0 ? (
-            <p className="text-sm text-neutral-600">
+            <p className="text-sm text-coal">
               {ja.glossarySkippedNotice}
             </p>
           ) : null}
         </section>
       </div>
 
-      {saveDialogOpen ? (
-        <SaveCardDialog
-          cards={cardsState.cards}
-          defaultSlot={defaultSaveSlot}
-          defaultTitle={activeCard?.title ?? ""}
-          onSave={handleSaveCard}
-          onClearSlot={handleClearSlot}
+      {editingCard !== null ? (
+        <CardEditDialog
+          defaultTitle={editingCard.title}
+          onSave={handleEditSave}
+          onDelete={handleEditDelete}
           onClose={() => {
-            setSaveDialogOpen(false);
+            setEditingCardId(null);
           }}
         />
       ) : null}
     </div>
+    {printing ? <CardsPrintSheet cards={cardsState.cards} /> : null}
+    {confirmDialog}
+    </>
   );
 }

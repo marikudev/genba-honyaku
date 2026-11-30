@@ -20,7 +20,7 @@ import { ja } from "@/lib/i18n/ja";
 // Sessions are seeded the way the home-page tests seed theirs: an
 // acknowledged gate plus a stored draft naming the model and panels.
 const FREE_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const PAID_MODEL = "google/gemma-4-31b-it";
+const PAID_MODEL = "openai/gpt-6-luna";
 
 function seedSession(model: string) {
   storeAck(window.sessionStorage, {
@@ -30,9 +30,8 @@ function seedSession(model: string) {
     ...EMPTY_SESSION_DRAFT,
     text: "本日はテストです",
     division: "組立課",
-    industry: "automotive",
     topic: "不具合",
-    activeSlot: null,
+    activeCardId: null,
     model,
     panelCount: 2,
     panelLangs: ["id", "my", "", ""] as ["id", "my", "", ""],
@@ -88,9 +87,10 @@ describe("Free model on the main page", () => {
       await screen.findByText(`⚠ ${ja.freeModelWarning}`),
     ).toBeInTheDocument();
     // The picker button shows the free model by its display name
-    // (rich listbox).
-    const picker = screen.getAllByRole("combobox")[2];
-    expect(picker.textContent).toContain("Nemotron 3 Ultra 550B");
+    // (rich listbox; the picker is the first combobox now that
+    // it lives in the context bar).
+    const picker = screen.getAllByRole("combobox")[0];
+    expect(picker.textContent).toContain("Nemotron 3 Ultra");
     expect(picker.textContent).toContain(ja.modelChipFree);
   });
 
@@ -100,9 +100,9 @@ describe("Free model on the main page", () => {
     render(<HomePage />);
 
     const picker = await screen.findByRole("combobox", {
-      name: new RegExp("Gemma 4 31B"),
-    }).catch(() => screen.getAllByRole("combobox")[2]);
-    expect(picker.textContent).toContain("Gemma 4 31B");
+      name: new RegExp("GPT-6 Luna"),
+    }).catch(() => screen.getAllByRole("combobox")[0]);
+    expect(picker.textContent).toContain("GPT-6 Luna");
     expect(screen.queryByText(`⚠ ${ja.freeModelWarning}`)).toBeNull();
   });
 

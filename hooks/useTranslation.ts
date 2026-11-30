@@ -66,11 +66,11 @@ export interface TranslationDeps {
   // The model the picker currently shows.
   getModel: () => string;
   // The card slot active when the translation started.
-  getActiveSlot: () => number | null;
+  getActiveCardId: () => string | null;
   // Store fresh texts on the active card (useCards.writeBack —
   // it re-checks that the card's sentence is this source).
   onWriteBack: (
-    activeSlot: number | null,
+    activeCardId: string | null,
     source: CardSource,
     okTexts: Partial<Record<LanguageCode, string>>,
   ) => void;
@@ -167,7 +167,7 @@ export function useTranslation(deps: TranslationDeps) {
     // result must be judged against the input that produced it.
     const source = deps.getSource();
     const model = deps.getModel();
-    const slotAtStart = deps.getActiveSlot();
+    const cardAtStart = deps.getActiveCardId();
     const controller = new AbortController();
     abortRef.current = controller;
     setTranslating(true);
@@ -272,7 +272,7 @@ export function useTranslation(deps: TranslationDeps) {
             }
           : { source, entries: newEntries, ...notices, model },
       );
-      deps.onWriteBack(slotAtStart, source, okTexts);
+      deps.onWriteBack(cardAtStart, source, okTexts);
     } catch {
       // A user cancel (AbortError) stays silent; anything else
       // is a network failure.

@@ -4,6 +4,7 @@ import { AccessGate } from "@/components/AccessGate";
 import { ProductHome } from "@/components/ProductHome";
 import { useGateSession } from "@/hooks/useGateSession";
 import { clearAllChoureiData } from "@/lib/cards";
+import { clearAllDecks } from "@/lib/deck-store";
 
 // The Shokuba Connect home (route /). One shared gate serves both
 // products: until the operator passes it, this page renders the
@@ -44,6 +45,8 @@ export default function ShokubaHomePage() {
     }
     clearAllChoureiData(window.sessionStorage);
     clearAllChoureiData(window.localStorage);
+    // GC-04: the decks go too (browser database, every tab).
+    void clearAllDecks();
     session.clear();
   };
 

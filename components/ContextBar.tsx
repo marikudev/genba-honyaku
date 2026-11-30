@@ -1,133 +1,107 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 // The context bar across the top of the main screen. It holds
-// three things: the industry display, the two required context
-// fields （部署 and 話題 — translation stays disabled until both
-// are filled, so the model always knows what is being discussed),
-// and, at the right end, the panel-count dropdown, the session
-// expiry warning, and the delete-session button. Since the
-// required marks became small red asterisks the
-// whole bar fits on one line at desktop widths.
+// the product switcher (the current product's name with a
+// dropdown of the three products), the model picker (moved
+// up from the input column, so the choice stays visible in
+// both display modes), the credit display right beside it,
+// the two required context fields (業種・部署 and 話題 —
+// translation stays disabled until both are filled, so the
+// model always knows what is being discussed), and, at the
+// right end, the session expiry warning and the
+// delete-session button.
+//
+// There is no separate industry field: the division field is
+// free text, its label names both halves (業種・部署), and its
+// placeholder shows the pattern to follow — industry and
+// workplace first, then the division — so one input carries
+// the complete context the model receives.
 
-import type { PanelCount } from "@/lib/cards";
+import { ModelPicker } from "@/components/ModelPicker";
+import { ProductSwitcher } from "@/components/ProductSwitcher";
+import { UsageMeter } from "@/components/UsageMeter";
 import { ja } from "@/lib/i18n/ja";
 import { MAX_DIVISION_LENGTH, MAX_TOPIC_LENGTH } from "@/lib/validate";
 
-// the industry is automotive. Since //  it is presented as a dropdown to leave room for more
-// industries later, and the extra entries are disabled "coming
-// soon" placeholders — automotive remains the only working
-// industry. Since the choice is REQUIRED: the dropdown
-// opens on 業種を選択 and the page reads the value to keep every
-// translate action disabled until a real industry is chosen (the
-// value itself still changes nothing else — automotive is the only
-// industry the app serves). division (max 50 characters) and
-// topic (max 100 characters) are optional free-text fields. The limits
-// are enforced with the maxLength attribute.
-// the delete-session button sits at the right end of this bar
-// and needs a two-step confirmation before anything is deleted.
 interface ContextBarProps {
-  // The industry choice : a controlled value owned by
-  // the page (through the draft hook) — "" while the operator has
-  // not chosen, which keeps every translate action disabled.
-  industry: string;
-  onIndustryChange: (value: string) => void;
+  // The model choice: a controlled value owned by the page
+  // (through the draft hook). "" means not chosen yet.
+  model: string;
+  onModelChange: (modelId: string) => void;
+  // GC-06: paid options are disabled while a credit layer
+  // blocks them; the page owns the state.
+  paidDisabled?: boolean;
   division: string;
   topic: string;
   onDivisionChange: (value: string) => void;
   onTopicChange: (value: string) => void;
   onDeleteSession: () => void;
-  // The panel-count toggle lives in this bar.
-  panelCount: PanelCount;
-  onPanelCountChange: (count: PanelCount) => void;
-  // The input-column show/hide toggle: it lives in this bar so
-  // it stays visible and in the same place in BOTH modes —
-  // hiding the column it controls must never hide the way back.
-  sidebarHidden: boolean;
-  onToggleSidebar: () => void;
-  // Expiry reminder text : shown only during the last
-  // hour of the session; null hides it.
+  // Expiry reminder text: shown only during the last hour of
+  // the session; null hides it.
   sessionWarning?: string | null;
+  // The usage meter (GC-05), shown beside the model picker
+  // in two small lines: the label, then the amount under it.
+  // Null hides it (usage unavailable).
+  usageParts?: { label: string; amount: string; green: boolean } | null;
 }
 
 export function ContextBar({
-  industry,
-  onIndustryChange,
+  model,
+  onModelChange,
+  paidDisabled = false,
   division,
   topic,
   onDivisionChange,
   onTopicChange,
   onDeleteSession,
-  panelCount,
-  onPanelCountChange,
-  sidebarHidden,
-  onToggleSidebar,
   sessionWarning,
+  usageParts,
 }: ContextBarProps) {
   const [deleteArmed, setDeleteArmed] = useState(false);
+  const modelSelectId = useId();
   return (
-    <div className="flex flex-wrap items-center gap-4 border-b border-mist bg-white px-4 py-3">
-      {/* The input-column show/hide toggle sits at the far
-          left of the bar, beside the industry field: a
-          black block (the output panels' header colour) with
-          white bold text on two stacked lines; its accessible
-          name stays the full label. */}
-      <button
-        type="button"
-        onClick={onToggleSidebar}
-        aria-pressed={sidebarHidden}
-        aria-label={sidebarHidden ? ja.sidebarShowLabel : ja.sidebarHideLabel}
-        className="flex flex-col items-center rounded-lg bg-coal px-3 py-1.5 leading-tight text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-neutral-700"
-      >
-        <span className="text-xs font-bold">{ja.sidebarToggleLine1}</span>
-        <span className="text-xs font-bold">
-          {sidebarHidden ? ja.sidebarShowLine2 : ja.sidebarHideLine2}
-        </span>
-      </button>
-      <label className="flex items-center gap-2 text-sm">
-        <span className="font-bold">
-          {ja.industryLabel}
-          {/* Required: same small red asterisk as
-              division and topic. */}
-          <sup aria-hidden="true" className="ml-0.5 font-bold text-red-600">
-            *
-          </sup>
-        </span>
-        <select
-          aria-required="true"
-          value={industry}
-          onChange={(event) => {
-            onIndustryChange(event.target.value);
-          }}
-          className="rounded border border-mist px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-neutral-700"
+    <div className="flex flex-wrap items-start gap-3 border-b border-mist bg-white px-3 py-2">
+      {/* The product switcher opens the bar: the current
+          product's name with the three products in a
+          dropdown. The right margin keeps the title clear of
+          the model picker beside it. */}
+      <div className="mr-2">
+        <ProductSwitcher current="chourei" />
+      </div>
+      {/* The model picker follows: it used to sit in the
+          input column, where display mode hid it entirely. */}
+      <div className="flex items-start gap-2">
+        <label
+          htmlFor={modelSelectId}
+          className="pt-1.5 text-[13px] font-semibold"
         >
-          <option value="">{ja.industryPlaceholder}</option>
-          <option value="automotive">{ja.industryValue}</option>
-          {/* Coming-soon industries, in display order:
-              manufacturing, construction, food processing,
-              others — all disabled placeholders. */}
-          <option value="manufacturing" disabled>
-            {ja.industryManufacturingSoon}
-          </option>
-          <option value="construction" disabled>
-            {ja.industryConstructionSoon}
-          </option>
-          <option value="food-processing" disabled>
-            {ja.industryFoodProcessingSoon}
-          </option>
-          <option value="others" disabled>
-            {ja.industryOthersSoon}
-          </option>
-        </select>
-      </label>
-      {/* Labels sit beside their inputs on one line  so the bar takes one row of height. */}
-      <label className="flex items-center gap-2 text-sm">
+          {ja.llmLabel}
+        </label>
+        <div className="w-64">
+          <ModelPicker
+            id={modelSelectId}
+            value={model}
+            onChange={onModelChange}
+            paidDisabled={paidDisabled}
+          />
+        </div>
+      </div>
+      {/* The usage meter sits beside the picker (the
+          shared two-line format); the right margin keeps
+          it clear of the context fields that follow. */}
+      <UsageMeter parts={usageParts ?? null} className="mr-5" />
+      {/* The merged context field: industry, workplace and
+          division in one free-text input (max 50 characters,
+          enforced with maxLength). The label names both
+          halves of the field and the placeholder shows an
+          example of the pattern. */}
+      <label className="flex items-center gap-2 pt-0.5 text-sm">
         <span className="font-bold">
-          {ja.divisionLabel}
-          {/* Required marker: a small red superscript asterisk
-              — it replaced the （必須） suffix so this bar,
-              delete-session button included, fits on one line. */}
+          {ja.contextDivisionLabel}
+          {/* Required marker: a small red superscript
+              asterisk, so the bar stays compact. */}
           <sup aria-hidden="true" className="ml-0.5 font-bold text-red-600">
             *
           </sup>
@@ -141,10 +115,10 @@ export function ContextBar({
           }}
           maxLength={MAX_DIVISION_LENGTH}
           placeholder={ja.divisionPlaceholder}
-          className="w-48 rounded border border-mist px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-neutral-700"
+          className="min-h-9 w-52 rounded border border-graphite px-2.5 text-[13px]"
         />
       </label>
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex items-center gap-2 pt-0.5 text-sm">
         <span className="font-bold">
           {ja.topicLabel}
           <sup aria-hidden="true" className="ml-0.5 font-bold text-red-600">
@@ -160,42 +134,15 @@ export function ContextBar({
           }}
           maxLength={MAX_TOPIC_LENGTH}
           placeholder={ja.topicPlaceholder}
-          className="w-48 rounded border border-mist px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-neutral-700"
+          className="min-h-9 w-44 rounded border border-graphite px-2.5 text-[13px]"
         />
       </label>
-      <div className="ml-auto flex items-center gap-2">
-        {/* Panel count : a
-            dropdown instead of the three toggle buttons, fully
-            controlled by the page's panelCount — so when loading
-            a card resizes the panel area, this dropdown follows
-            (the first version kept its own local state and could
-            show 2枚 while three panels stood on screen). It has
-            no unselected option: a fresh session starts on 2枚. */}
-        <label className="flex items-center gap-2 text-sm">
-          <span className="font-bold">{ja.displayLabel}</span>
-          <select
-            aria-label={ja.displayLabel}
-            value={String(panelCount)}
-            onChange={(event) => {
-              onPanelCountChange(
-                Number(event.target.value) as PanelCount,
-              );
-            }}
-            className="rounded border border-mist px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-neutral-700"
-          >
-            <option value="1">{ja.panelCount1}</option>
-            <option value="2">{ja.panelCount2}</option>
-            <option value="3">{ja.panelCount3}</option>
-            <option value="4">{ja.panelCount4}</option>
-          </select>
-        </label>
-      </div>
       {sessionWarning ? (
-        <p role="status" className="text-sm font-semibold text-coal">
+        <p role="status" className="pt-2 text-sm font-semibold text-coal">
           {sessionWarning}
         </p>
       ) : null}
-      <div>
+      <div className="ml-auto">
         {deleteArmed ? (
           <div className="flex items-center gap-2 text-sm">
             <span className="font-semibold text-red-700">
@@ -216,7 +163,7 @@ export function ContextBar({
               onClick={() => {
                 setDeleteArmed(false);
               }}
-              className="rounded border border-neutral-400 px-3 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-700"
+              className="rounded border border-mist px-3 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               {ja.cancelButton}
             </button>
@@ -227,7 +174,7 @@ export function ContextBar({
             onClick={() => {
               setDeleteArmed(true);
             }}
-            className="rounded bg-red-700 px-3 py-1 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+            className="min-h-9 rounded bg-red-700 px-3 py-1 text-[13px] font-semibold text-white"
           >
             {ja.deleteSessionButton}
           </button>

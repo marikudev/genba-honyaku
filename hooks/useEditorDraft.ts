@@ -19,7 +19,7 @@ import {
 // behaviour is unchanged.
 //
 // The draft (input text, division, topic, chosen model, panel
-// count and panel languages, active card slot) is stored in
+// count and panel languages, active card id) is stored in
 // sessionStorage: it survives a refresh in the same tab, and it
 // is deliberately NOT shared between tabs — two tabs are two
 // work surfaces, unlike the cards, which are shared property.
@@ -40,9 +40,6 @@ export function useEditorDraft() {
   // until the operator picks one, so tokens cannot
   // be spent by an accidental click on a preselected model.
   const [model, setModel] = useState<string>("");
-  // The industry choice : "" until the operator picks
-  // one in the context bar; translation stays disabled while "".
-  const [industry, setIndustry] = useState<string>("");
   const [panelCount, setPanelCount] = useState<PanelCount>(2);
   const [panelLangs, setPanelLangs] = useState<PanelLangs>([
     ...DEFAULT_PANEL_LANGS,
@@ -51,7 +48,7 @@ export function useEditorDraft() {
   // card rail beside the panels. Stored with the draft, so a
   // refresh mid-chourei keeps the chosen mode.
   const [sidebarHidden, setSidebarHidden] = useState(false);
-  const [activeSlot, setActiveSlot] = useState<number | null>(null);
+  const [activeCardId, setActiveCardId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
   // The newest editor source, mirrored into a ref so an
@@ -65,13 +62,13 @@ export function useEditorDraft() {
     sourceRef.current = { text, division, topic };
   }, [text, division, topic]);
 
-  // The active slot, mirrored for the same reason: the
+  // The active card, mirrored for the same reason: the
   // translation pipeline reads it when a response lands, not
   // when the click happened.
-  const activeSlotRef = useRef<number | null>(null);
+  const activeCardIdRef = useRef<string | null>(null);
   useEffect(() => {
-    activeSlotRef.current = activeSlot;
-  }, [activeSlot]);
+    activeCardIdRef.current = activeCardId;
+  }, [activeCardId]);
 
   // After a session delete, the state resets below would
   // immediately re-store an empty draft; this flag makes the
@@ -92,11 +89,10 @@ export function useEditorDraft() {
       setText(draft.text);
       setDivision(draft.division);
       setTopic(draft.topic);
-      setActiveSlot(draft.activeSlot);
+      setActiveCardId(draft.activeCardId);
       setPanelCount(draft.panelCount);
       setPanelLangs(draft.panelLangs);
       setModel(draft.model);
-      setIndustry(draft.industry);
       setSidebarHidden(draft.sidebarHidden);
     }
     setReady(true);
@@ -118,11 +114,10 @@ export function useEditorDraft() {
       text,
       division,
       topic,
-      activeSlot,
+      activeCardId,
       panelCount,
       panelLangs,
       model,
-      industry,
       sidebarHidden,
     });
   }, [
@@ -130,11 +125,10 @@ export function useEditorDraft() {
     text,
     division,
     topic,
-    activeSlot,
+    activeCardId,
     panelCount,
     panelLangs,
     model,
-    industry,
     sidebarHidden,
   ]);
 
@@ -166,9 +160,8 @@ export function useEditorDraft() {
     setText("");
     setDivision("");
     setTopic("");
-    setActiveSlot(null);
+    setActiveCardId(null);
     setModel("");
-    setIndustry("");
     setPanelCount(2);
     setPanelLangs([...DEFAULT_PANEL_LANGS]);
     setSidebarHidden(false);
@@ -183,8 +176,6 @@ export function useEditorDraft() {
     setTopic,
     model,
     setModel,
-    industry,
-    setIndustry,
     panelCount,
     setPanelCount,
     panelLangs,
@@ -192,9 +183,9 @@ export function useEditorDraft() {
     sidebarHidden,
     setSidebarHidden,
     handlePanelLanguageChange,
-    activeSlot,
-    setActiveSlot,
-    activeSlotRef,
+    activeCardId,
+    setActiveCardId,
+    activeCardIdRef,
     sourceRef,
     ready,
     suppressNextStore,

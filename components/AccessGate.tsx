@@ -138,7 +138,7 @@ export function AccessGate({ initialError, onVerified }: AccessGateProps) {
             live here rather than on the home screen. On narrow
             screens they follow the form. */}
         <div className="order-2 flex min-h-0 flex-col gap-3 overflow-y-auto pr-1 lg:order-1">
-          <h2 className="text-sm font-semibold tracking-widest text-neutral-500">
+          <h2 className="text-sm font-semibold tracking-widest text-graphite">
             {ja.homeStepsTitle}
           </h2>
           <ol className="flex flex-col gap-2.5">
@@ -151,7 +151,7 @@ export function AccessGate({ initialError, onVerified }: AccessGateProps) {
               </li>
             ))}
           </ol>
-          <p className="text-xs text-neutral-500">{ja.homeNote}</p>
+          <p className="text-xs text-graphite">{ja.homeNote}</p>
         </div>
         {/* Right column: the guide box, the key form and the
             buttons under it . */}
@@ -163,7 +163,7 @@ export function AccessGate({ initialError, onVerified }: AccessGateProps) {
             everything below it rises up the page), while the
             consent sits in its own fixed box under it — the gate
             page itself never scrolls. */}
-        <div className="flex max-h-[36vh] shrink-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-mist bg-white px-4 py-3">
+        <div className="flex max-h-[36vh] shrink-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-mist bg-white shadow-sm px-4 py-3">
           <div className="flex flex-col gap-2">
             <h2 className="text-sm font-semibold">{ja.gateGuideTitle}</h2>
             <ul className="flex list-disc flex-col gap-1 px-4 text-sm">
@@ -185,7 +185,7 @@ export function AccessGate({ initialError, onVerified }: AccessGateProps) {
             : it must never
             scroll away, because checking it is what enables the
             start button. */}
-        <div className="flex shrink-0 flex-col gap-2 rounded-2xl border border-mist bg-white px-4 py-3">
+        <div className="flex shrink-0 flex-col gap-2 rounded-2xl border border-mist bg-white shadow-sm px-4 py-3">
           <p className="text-sm font-semibold text-red-700">
             {ja.gatePrivacyWarning}
           </p>
@@ -218,7 +218,7 @@ export function AccessGate({ initialError, onVerified }: AccessGateProps) {
                   setApiKey(event.target.value);
                 }}
                 placeholder={ja.apiKeyPlaceholder}
-                className="w-full rounded border border-mist px-3 py-2 pr-16 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-neutral-700"
+                className="field pr-16"
               />
               <button
                 type="button"
@@ -227,7 +227,7 @@ export function AccessGate({ initialError, onVerified }: AccessGateProps) {
                 onClick={() => {
                   setKeyVisible((visible) => !visible);
                 }}
-                className="absolute top-1/2 right-2 -translate-y-1/2 rounded border border-ash px-2 py-0.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-neutral-700"
+                className="absolute top-1/2 right-2 -translate-y-1/2 rounded border border-ash px-2.5 py-1.5 text-xs font-semibold"
               >
                 {keyVisible ? ja.apiKeyHide : ja.apiKeyShow}
               </button>
@@ -235,12 +235,12 @@ export function AccessGate({ initialError, onVerified }: AccessGateProps) {
           </div>
         )}
         {error ? (
-          <p className="text-sm font-semibold text-red-700">{error}</p>
+          <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>
         ) : null}
         <button
           type="submit"
           disabled={!canStart}
-          className="rounded bg-ink px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
+          className="btn-primary"
         >
           {ja.startButton}
         </button>
@@ -248,15 +248,15 @@ export function AccessGate({ initialError, onVerified }: AccessGateProps) {
             the box above is unchecked the button stays disabled;
             say why, right under it. */}
         {!consented ? (
-          <p className="text-xs text-neutral-500">{ja.startConsentHint}</p>
+          <p className="text-xs text-graphite">{ja.startConsentHint}</p>
         ) : null}
       </form>
-      <p className="text-center text-sm text-neutral-500">{ja.gateOrText}</p>
+      <p className="text-center text-sm text-graphite">{ja.gateOrText}</p>
       <a
         href={OPENROUTER_KEYS_URL}
         target="_blank"
         rel="noreferrer"
-        className="rounded bg-ink px-4 py-2 text-center text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="btn-primary"
       >
         {ja.getKeyButton}
       </a>
