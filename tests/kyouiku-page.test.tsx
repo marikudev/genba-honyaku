@@ -63,7 +63,7 @@ describe("KyouikuPage", () => {
     const options = screen.getAllByRole("option");
     const optionTexts = options.map((option) => option.textContent ?? "");
     expect(optionTexts.join(" ")).toContain("Nemotron");
-    expect(optionTexts.join(" ")).toContain("Particle");
+    expect(optionTexts.join(" ")).toContain("GPT-6 Luna");
 
     // Choosing the text-only model shows its notice up front:
     // it translates text only and never analyses images (this
@@ -78,6 +78,43 @@ describe("KyouikuPage", () => {
     expect(
       await screen.findByText(ja.kyouikuTextOnlyModelNotice),
     ).toBeInTheDocument();
+  });
+
+  it("selects several target languages from the dropdown", async () => {
+    render(<KyouikuPage />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: ja.kyouikuNewDeckButton }),
+    );
+    await screen.findByLabelText(ja.kyouikuSlideTitleLabel);
+
+    // One point input beside the title (restored
+    // 2026-12-17), not the old points list.
+    expect(screen.getByLabelText("ポイント")).toBeTruthy();
+    expect(screen.queryByText("ポイントを追加")).toBeNull();
+
+    const dropdown = screen.getByRole("button", {
+      name: ja.kyouikuLangsLabel,
+    });
+    // Default selection is Indonesian only; the checkboxes
+    // stay hidden until the dropdown opens.
+    expect(dropdown).toHaveTextContent("インドネシア語");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+
+    fireEvent.click(dropdown);
+    const checkboxes = screen.getAllByRole("checkbox");
+    expect(checkboxes).toHaveLength(7);
+    // Add English (4th language) alongside Indonesian.
+    fireEvent.click(checkboxes[3]);
+    expect(dropdown).toHaveTextContent("インドネシア語");
+    expect(dropdown).toHaveTextContent("英語");
+    // Uncheck Indonesian again: English alone remains.
+    fireEvent.click(checkboxes[0]);
+    expect(dropdown).not.toHaveTextContent("インドネシア語");
+    expect(dropdown).toHaveTextContent("英語");
+
+    // Escape closes the menu.
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("shows the gate without a consent record", async () => {

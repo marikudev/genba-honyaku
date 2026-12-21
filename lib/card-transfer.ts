@@ -8,7 +8,7 @@ import { parseCards, type CardData, type CardList } from "@/lib/cards";
 // needs code here. All functions are pure and unit-tested.
 
 export interface CardsExportEnvelope {
-  app: "shokuba-connect";
+  app: "genba-honyaku";
   kind: "chourei-cards";
   version: 1;
   exportedAt: string;
@@ -20,7 +20,7 @@ export function buildCardsExportJson(
   exportedAt: Date,
 ): string {
   const envelope: CardsExportEnvelope = {
-    app: "shokuba-connect",
+    app: "genba-honyaku",
     kind: "chourei-cards",
     version: 1,
     exportedAt: exportedAt.toISOString(),

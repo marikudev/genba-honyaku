@@ -83,14 +83,17 @@ export interface TranslationDeps {
 
 // Turn the server's error code into the Japanese message for
 // it; anything unknown falls back to the generic failure.
-function messageForErrorCode(code: unknown): string {
+function messageForErrorCode(code: unknown, _freeModel = false): string {
   if (
     typeof code === "string" &&
     Object.prototype.hasOwnProperty.call(ja.errors, code)
   ) {
-    return ja.errors[code as ApiErrorCode];
+    const message = ja.errors[code as ApiErrorCode];
+    return code === "llm_failed" || code === "bad_output"
+      ? `${message}。${ja.llmFailedFreeHint}`
+      : message;
   }
-  return ja.errors.llm_failed;
+  return `${ja.errors.llm_failed}。${ja.llmFailedFreeHint}`;
 }
 
 // Rebuild panel entries from a card's stored plain texts (used
@@ -204,7 +207,7 @@ export function useTranslation(deps: TranslationDeps) {
         if (errorCode === "credits_or_quota" && modelOption?.paid) {
           setPaidLocked(true);
         }
-        setTranslateError(messageForErrorCode(errorCode));
+        setTranslateError(messageForErrorCode(errorCode, modelOption?.paid === false));
         return;
       }
       // if the input changed while the request was

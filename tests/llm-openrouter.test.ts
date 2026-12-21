@@ -322,12 +322,6 @@ describe("OpenRouterClient per-model policy", () => {
     expect(sent).not.toHaveProperty("reasoning");
   });
 
-  it("omits data_collection and caps reasoning at low for Particle-1 free", async () => {
-    const sent = await sentBody("particle-ai/particle-1:free");
-    expect(sent).not.toHaveProperty("provider");
-    expect(sent.reasoning).toEqual({ effort: "low" });
-  });
-
   it("omits data_collection and disables reasoning for the free model", async () => {
     const sent = await sentBody("nvidia/nemotron-3-ultra-550b-a55b:free");
     // No provider field at all — the exact configuration the
@@ -398,7 +392,7 @@ describe("OpenRouterClient shared prompt for every model", () => {
     // No model gets a prompt addendum: the system content is
     // the shared prompt exactly, for every model.
     for (const model of [
-      "particle-ai/particle-1:free",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
       "openai/gpt-6-luna",
       "nvidia/nemotron-3-ultra-550b-a55b:free",
     ]) {

@@ -29,7 +29,7 @@ describe("getLlmClient model selection", () => {
 
   it("prefers an explicit allowlisted override over the env", () => {
     vi.stubEnv("LLM_MODE", "");
-    vi.stubEnv("OPENROUTER_MODEL", "particle-ai/particle-1:free");
+    vi.stubEnv("OPENROUTER_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free");
     expect(getLlmClient("openai/gpt-6-luna").model).toBe(
       "openai/gpt-6-luna",
     );

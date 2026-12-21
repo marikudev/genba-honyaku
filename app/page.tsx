@@ -1,18 +1,19 @@
 "use client";
 
 import { AccessGate } from "@/components/AccessGate";
-import { ProductHome } from "@/components/ProductHome";
+import { GenbaLanding } from "@/components/GenbaLanding";
+import { ja } from "@/lib/i18n/ja";
 import { useGateSession } from "@/hooks/useGateSession";
 import { clearAllChoureiData } from "@/lib/cards";
 import { clearAllDecks } from "@/lib/deck-store";
 
-// The Shokuba Connect home (route /). One shared gate serves both
+// The Genba Honyaku home (route /). One shared gate serves both
 // products: until the operator passes it, this page renders the
-// gate (which itself opens with the Shokuba landing for visitors
-// without a stored key). After the gate, the operator picks a
-// product on ProductHome; each product lives on its own route
-// (/chourei, /mendan) under the same session.
-export default function ShokubaHomePage() {
+// gate (which itself opens with the Genba landing for visitors
+// without a stored key). There is no hub (Opsi 1 Tahap D):
+// after the gate the landing itself is the workspace chooser,
+// each entry deep-linking to its route.
+export default function GenbaHomePage() {
   const session = useGateSession();
 
   // Until the stored consent has been read, render nothing:
@@ -27,7 +28,8 @@ export default function ShokubaHomePage() {
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <AccessGate
           initialError={session.gateError}
-          onVerified={session.handleVerified}
+          onVerified={session.persistVerified}
+          navigateOnVerified
         />
       </div>
     );
@@ -51,9 +53,21 @@ export default function ShokubaHomePage() {
   };
 
   return (
-    <ProductHome
-      onDeleteSession={handleDeleteSession}
-      sessionWarning={session.sessionWarning}
-    />
+    <>
+      <GenbaLanding
+        onStart={(destination) => {
+          window.location.assign(destination ?? "/chourei");
+        }}
+      />
+      <button
+        type="button"
+        onClick={() => {
+          void handleDeleteSession();
+        }}
+        className="fixed bottom-4 left-4 z-50 inline-flex min-h-10 items-center justify-center rounded-full bg-red-700 px-[18px] text-sm font-semibold whitespace-nowrap text-white shadow-[0_1px_2px_rgb(89_89_89/0.12)] hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B]"
+      >
+        {ja.deleteSessionButton}
+      </button>
+    </>
   );
 }

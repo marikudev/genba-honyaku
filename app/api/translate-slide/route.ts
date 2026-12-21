@@ -7,7 +7,6 @@ import {
 import {
   MAX_SLIDE_BODY_LENGTH,
   MAX_SLIDE_POINT_LENGTH,
-  MAX_SLIDE_POINTS,
   MAX_SLIDE_TITLE_LENGTH,
   MAX_DECK_THEME_LENGTH,
 } from "@/lib/decks";
@@ -37,7 +36,7 @@ import {
 
 // POST /api/translate-slide (PRD sections 9 and 11). One slide
 // per request: deck context (theme, division), the slide's
-// title, body and key points, one to seven languages, and the
+// title and body, one to seven languages, and the
 // slide's image when it has one. The image is verified from
 // its bytes (SEC-12) and is only ever sent to a model whose
 // metadata accepts images (KYO-08); a request carrying an
@@ -57,8 +56,8 @@ type LanguageResult =
   | {
       ok: true;
       title: string;
+      point: string;
       body: string;
-      points: string[];
       numberMismatch: boolean;
       prohibitionMissing: boolean;
     }
@@ -135,22 +134,12 @@ export async function POST(request: Request): Promise<Response> {
   const theme = textField(body.theme, MAX_DECK_THEME_LENGTH, true);
   const division = textField(body.division, MAX_DIVISION_LENGTH, true);
   const title = textField(body.title, MAX_SLIDE_TITLE_LENGTH, true);
+  const point = textField(body.point ?? "", MAX_SLIDE_POINT_LENGTH, true);
   const slideBody = textField(body.body, MAX_SLIDE_BODY_LENGTH, true);
-  if (theme === null || division === null || title === null || slideBody === null) {
+  if (theme === null || division === null || title === null || point === null || slideBody === null) {
     return apiErrorResponse(new ApiError("invalid_input"));
   }
-  if (!Array.isArray(body.points) || body.points.length > MAX_SLIDE_POINTS) {
-    return apiErrorResponse(new ApiError("invalid_input"));
-  }
-  const points: string[] = [];
-  for (const point of body.points) {
-    const clean = textField(point, MAX_SLIDE_POINT_LENGTH, false);
-    if (clean === null) {
-      return apiErrorResponse(new ApiError("invalid_input"));
-    }
-    points.push(clean);
-  }
-  const combinedText = [title, slideBody, ...points].join("\n");
+  const combinedText = [title, point, slideBody].join("\n");
   if (
     combinedText.trim() === "" ||
     !containsJapaneseLetter(combinedText)
@@ -250,8 +239,8 @@ export async function POST(request: Request): Promise<Response> {
       theme,
       division,
       title,
+      point,
       body: slideBody,
-      points,
       langs,
       glossaryLines: glossary.lines,
       ...(image !== undefined ? { image } : {}),
@@ -271,16 +260,12 @@ export async function POST(request: Request): Promise<Response> {
       results[code] = { ok: false, error: "bad_output" };
       continue;
     }
-    const translatedText = [
-      translated.title,
-      translated.body,
-      ...translated.points,
-    ].join("\n");
+    const translatedText = [translated.title, translated.point, translated.body].join("\n");
     results[code] = {
       ok: true,
       title: translated.title,
+      point: translated.point,
       body: translated.body,
-      points: translated.points,
       numberMismatch: hasNumberMismatch(combinedText, translatedText),
       prohibitionMissing: isProhibitionMissing(
         combinedText,

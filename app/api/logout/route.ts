@@ -4,7 +4,7 @@ import {
 } from "@/lib/session";
 
 // POST /api/logout : clears the
-// cookie that holds the user's API key, so that セッションを削除
+// cookie that holds the user's API key, so that 利用終了・端末データ消去
 // forgets the key as well as the local session data. No
 // credential is required: the response only ever clears a cookie in
 // the caller's own browser, and the cookie's SameSite=Strict

@@ -4,15 +4,12 @@ import type { LanguageCode } from "@/lib/languages";
 // definition used by both the UI picker and the server-side
 // allowlist for POST /api/translate.
 //
-// The lineup is per product (the `products` metadata field):
-// - The paid pair is shared by every product:
-//   particle-ai/particle-1 and openai/gpt-6-luna.
-// - Free models are per product. Chourei offers two:
-//   nvidia/nemotron-3-ultra-550b-a55b:free (text only, with
-//   Burmese and Filipino blocked — see its entry) and
-//   particle-ai/particle-1:free (no blocked languages).
-//   Kyouiku offers particle-ai/particle-1:free only, because
-//   its slide translation needs a model that accepts images.
+// The lineup is shared by every product (the `products`
+// metadata field), decided by Malik 2026-12-20: one free
+// model (Nemotron 3 Ultra text-only, Burmese and Tagalog
+// blocked) and two paid vision models (GPT-6 Luna and
+// Sakana Fugu-Max). Super VL was removed 2026-12-20.
+// No model is a default.
 //
 // No model in the lineup is a default: the picker starts with
 // nothing selected and the operator always chooses. The
@@ -29,9 +26,8 @@ import type { LanguageCode } from "@/lib/languages";
 // Reasoning policy is metadata too (`reasoningPolicy`): the
 // free Nemotron's reasoning is disabled outright (its default
 // reasoning measured many times slower in evaluation);
-// Particle-1 accepts reasoning controls and is capped at low
-// effort; GPT-6 Luna is used as-is, with no reasoning
-// parameter sent.
+// GPT-6 Luna is used as-is, with no reasoning parameter
+// sent.
 //
 // Every model receives the same system prompt, byte-identical;
 // no per-model prompt addendum exists.
@@ -52,7 +48,7 @@ export interface LlmModelOption {
   // description under a model's name lives in lib/i18n/ja.ts
   // (modelPickerNotes, keyed by model id) like every other UI
   // sentence.
-  provider: "particle" | "openai" | "nvidia";
+  provider: "openai" | "nvidia" | "sakana" | "custom";
   displayName: string;
   // Optional picker-icon override: the file stem in
   // public/logos/ when the model's own mark differs from its
@@ -80,8 +76,7 @@ export interface LlmModelOption {
   //   per request in testing, versus about 1.4 seconds
   //   disabled).
   // - "low": send reasoning {effort:"low"} — the model accepts
-  //   reasoning controls but is never left at its full default
-  //   (Particle-1, both variants).
+  //   reasoning controls but is never left at its full default.
   // - "default": send no reasoning parameter; the model is
   //   used as-is (GPT-6 Luna, the standing decision).
   reasoningPolicy: "disabled" | "low" | "default";
@@ -127,22 +122,6 @@ export const LLM_MODELS: readonly LlmModelOption[] = [
     supportsImages: false,
   },
   {
-    id: "particle-ai/particle-1:free",
-    provider: "particle",
-    displayName: "Particle-1",
-    paid: false,
-    dataCollection: "allow",
-    // No blocked languages: its Burmese and Filipino output
-    // held up in evaluation, so in Chourei it covers the two
-    // languages the other free model cannot serve.
-    unsupportedLanguages: [],
-    reasoningPolicy: "low",
-    // The free model shared by all three products — and
-    // Kyouiku's free VISION model, because it accepts images.
-    products: ["chourei", "mendan", "kyouiku"],
-    supportsImages: true,
-  },
-  {
     id: "openai/gpt-6-luna",
     provider: "openai",
     displayName: "GPT-6 Luna",
@@ -159,6 +138,21 @@ export const LLM_MODELS: readonly LlmModelOption[] = [
     // separate question, graded by the quality ritual's
     // image-context battery — it is not part of this
     // capability flag.
+    supportsImages: true,
+  },
+  {
+    id: "sakana/fugu-max",
+    provider: "sakana",
+    displayName: "Fugu-Max",
+    paid: true,
+    // Paid rule: provider.data_collection "deny" is sent.
+    // Endpoint acceptance is not yet verified; if it rejects
+    // the parameter the request fails visibly — deny is
+    // never silently dropped.
+    dataCollection: "deny",
+    unsupportedLanguages: [],
+    reasoningPolicy: "default",
+    products: ["chourei", "mendan", "kyouiku"],
     supportsImages: true,
   },
 ];

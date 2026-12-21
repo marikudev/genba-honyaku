@@ -11,9 +11,13 @@ import { countCharacters, MAX_DIVISION_LENGTH } from "@/lib/validate";
 // Decks and slides for 教育 (PRD section 9). A deck is an
 // ordered set of slides with one deck-level context (training
 // theme + division) that rides along with every slide
-// translation in it (KYO-01). A slide holds a title, a body,
-// key points, and at most one image (KYO-02), plus the
-// translations produced for it. Decks live only in the
+// translation in it (KYO-01). A slide holds a title, one
+// point field, a body, and at most one image (KYO-02) —
+// the old key-points list was removed on 2026-12-17 and
+// restored the same day as a single point input beside
+// the title; sanitization never reads a stored points
+// array, so old decks load with an empty point — plus
+// the translations produced for it. Decks live only in the
 // operator's browser (KYO-03); the storage mechanics are in
 // lib/deck-store.ts — this module is the pure data layer:
 // shapes, caps, sanitization, and the per-slide status
@@ -23,8 +27,7 @@ export const MAX_DECK_TITLE_LENGTH = 100;
 export const MAX_DECK_THEME_LENGTH = 100;
 export const MAX_SLIDE_TITLE_LENGTH = 100;
 export const MAX_SLIDE_BODY_LENGTH = 1000;
-export const MAX_SLIDE_POINTS = 10;
-export const MAX_SLIDE_POINT_LENGTH = 200;
+export const MAX_SLIDE_POINT_LENGTH = 300;
 
 export interface SlideImage {
   mediaType: SlideImageMediaType;
@@ -35,8 +38,8 @@ export interface SlideImage {
 
 export interface SlideTranslation {
   title: string;
+  point: string;
   body: string;
-  points: string[];
 }
 
 // The source snapshot a slide's stored results were produced
@@ -46,16 +49,16 @@ export interface SlideTranslation {
 // image changed.
 export interface SlideSource {
   title: string;
+  point: string;
   body: string;
-  points: string[];
   imageHash: string | null;
 }
 
 export interface SlideData {
   id: string;
   title: string;
+  point: string;
   body: string;
-  points: string[];
   image: SlideImage | null;
   results: Partial<Record<LanguageCode, SlideTranslation>>;
   translatedSource: SlideSource | null;
@@ -89,22 +92,18 @@ export function imageHash(image: SlideImage | null): string | null {
 export function slideSource(slide: SlideData): SlideSource {
   return {
     title: slide.title,
+    point: slide.point,
     body: slide.body,
-    points: [...slide.points],
     imageHash: imageHash(slide.image),
   };
-}
-
-function samePoints(a: string[], b: string[]): boolean {
-  return a.length === b.length && a.every((point, i) => point === b[i]);
 }
 
 export function sameSlideSource(a: SlideSource, b: SlideSource): boolean {
   return (
     a.title === b.title &&
+    a.point === b.point &&
     a.body === b.body &&
-    a.imageHash === b.imageHash &&
-    samePoints(a.points, b.points)
+    a.imageHash === b.imageHash
   );
 }
 
@@ -161,13 +160,13 @@ export function reorderSlides(
   return next;
 }
 
-// Whether the slide has anything translatable: at least one
-// of title, body, or points carries text.
+// Whether the slide has anything translatable: title or
+// body carries text.
 export function slideHasText(slide: SlideData): boolean {
   return (
     slide.title.trim() !== "" ||
-    slide.body.trim() !== "" ||
-    slide.points.some((point) => point.trim() !== "")
+    slide.point.trim() !== "" ||
+    slide.body.trim() !== ""
   );
 }
 
@@ -175,8 +174,8 @@ export function createSlide(id: string): SlideData {
   return {
     id,
     title: "",
+    point: "",
     body: "",
-    points: [],
     image: null,
     results: {},
     translatedSource: null,
@@ -250,41 +249,20 @@ function sanitizeImage(value: unknown): SlideImage | null {
   };
 }
 
-function sanitizePoints(value: unknown): string[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  const points: string[] = [];
-  for (const item of value) {
-    const point = clampText(item, MAX_SLIDE_POINT_LENGTH);
-    if (point !== null) {
-      points.push(point);
-    }
-    if (points.length >= MAX_SLIDE_POINTS) {
-      break;
-    }
-  }
-  return points;
-}
-
 function sanitizeTranslation(value: unknown): SlideTranslation | null {
   if (!isRecord(value)) {
     return null;
   }
   const title = clampText(value.title, 3000);
   const body = clampText(value.body, 3000);
-  if (title === null || body === null || !Array.isArray(value.points)) {
+  if (title === null || body === null) {
     return null;
   }
-  const points: string[] = [];
-  for (const item of value.points) {
-    const point = clampText(item, 3000);
-    if (point === null) {
-      return null;
-    }
-    points.push(point);
-  }
-  return { title, body, points };
+  // A points array on an old stored result is ignored here,
+  // which is what strips it. A missing point (old result)
+  // loads empty.
+  const point = clampText(value.point ?? "", 3000) ?? "";
+  return { title, point, body };
 }
 
 function sanitizeSlide(value: unknown): SlideData | null {
@@ -296,6 +274,10 @@ function sanitizeSlide(value: unknown): SlideData | null {
   if (title === null || body === null) {
     return null;
   }
+  // Old decks have no point field; they load empty. An old
+  // points array is never read.
+  const point =
+    clampText(value.point ?? "", MAX_SLIDE_POINT_LENGTH) ?? "";
   const image = sanitizeImage(value.image);
   const results: Partial<Record<LanguageCode, SlideTranslation>> = {};
   if (isRecord(value.results)) {
@@ -322,8 +304,12 @@ function sanitizeSlide(value: unknown): SlideData | null {
     if (sourceTitle !== null && sourceBody !== null) {
       translatedSource = {
         title: sourceTitle,
+        point:
+          clampText(
+            value.translatedSource.point ?? "",
+            MAX_SLIDE_POINT_LENGTH,
+          ) ?? "",
         body: sourceBody,
-        points: sanitizePoints(value.translatedSource.points),
         imageHash:
           typeof value.translatedSource.imageHash === "string"
             ? value.translatedSource.imageHash
@@ -334,8 +320,8 @@ function sanitizeSlide(value: unknown): SlideData | null {
   return {
     id: value.id,
     title,
+    point,
     body,
-    points: sanitizePoints(value.points),
     image,
     results,
     translatedSource,

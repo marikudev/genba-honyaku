@@ -9,7 +9,7 @@ import {
 } from "react";
 
 import { useConfirmDialog } from "@/components/ConfirmDialog";
-import { ModelPicker } from "@/components/ModelPicker";
+import { LockedModelSummary, ModelPicker } from "@/components/ModelPicker";
 import { ProductSwitcher } from "@/components/ProductSwitcher";
 import { SpeakButton } from "@/components/SpeakButton";
 import { UsageMeter } from "@/components/UsageMeter";
@@ -93,14 +93,17 @@ interface SessionTurnResponse {
   formalDecision?: boolean;
 }
 
-function messageForErrorCode(code: unknown): string {
+function messageForErrorCode(code: unknown, _freeModel = false): string {
   if (
     typeof code === "string" &&
     Object.prototype.hasOwnProperty.call(ja.errors, code)
   ) {
-    return ja.errors[code as ApiErrorCode];
+    const message = ja.errors[code as ApiErrorCode];
+    return code === "llm_failed" || code === "bad_output"
+      ? `${message}。${ja.llmFailedFreeHint}`
+      : message;
   }
-  return ja.errors.llm_failed;
+  return `${ja.errors.llm_failed}。${ja.llmFailedFreeHint}`;
 }
 
 export function SessionCore({
@@ -111,8 +114,11 @@ export function SessionCore({
   intro,
   product = "mendan",
   material = null,
-  showNavbar = false,
-  navbarExtras,
+  sidebar = false,
+  sidebarBottom,
+  sessionWarning,
+  onPhaseChange,
+  endSessionRef,
 }: SessionCoreProps) {
   const materialMode = material !== null;
   const meter = useUsageMeter(sessionActive, onUnauthorized);
@@ -140,6 +146,7 @@ export function SessionCore({
   const [translating, setTranslating] = useState(false);
   const [autoRead, setAutoRead] = useState(false);
   const [paidLocked, setPaidLocked] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
   const [notices, setNotices] = useState<StripNotice[]>([]);
   const idCounter = useRef(0);
   const asrSupported = browserSpeechRecognition.supported();
@@ -160,12 +167,35 @@ export function SessionCore({
     if (storedLang !== null && isLanguageCode(storedLang)) {
       setWorkerLang(storedLang);
     }
+    try {
+      if (
+        window.sessionStorage.getItem(
+          `${storagePrefix}:v1:sidebar-hidden`,
+        ) === "true"
+      ) {
+        setSidebarHidden(true);
+      }
+    } catch {
+      // Display mode is a convenience; expanded applies.
+    }
   }, [storagePrefix]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   const handleModelChange = (next: string) => {
     setModel(next);
     window.localStorage.setItem(`${storagePrefix}:v1:model`, next);
+  };
+
+  const handleSidebarHiddenChange = (hidden: boolean) => {
+    setSidebarHidden(hidden);
+    try {
+      window.sessionStorage.setItem(
+        `${storagePrefix}:v1:sidebar-hidden`,
+        String(hidden),
+      );
+    } catch {
+      // Display mode still applies for this view.
+    }
   };
 
   const handleLangChange = (next: LanguageCode) => {
@@ -235,7 +265,7 @@ export function SessionCore({
     if (
       !(await askConfirm({
         message: ja.sessionEndConfirm,
-        confirmLabel: ja.sessionEndButton,
+        confirmLabel: sidebar ? ja.sessionEndButton : ja.kyouikuQaEndButton,
         danger: true,
       }))
     ) {
@@ -252,6 +282,15 @@ export function SessionCore({
     setWorkerAgreed(false);
     setPhase("setup");
   };
+
+  useEffect(() => {
+    onPhaseChange?.(phase);
+  }, [phase, onPhaseChange]);
+  useEffect(() => {
+    if (endSessionRef) {
+      endSessionRef.current = endSession;
+    }
+  });
 
   const errorNotice = useCallback(
     (jaDetail: string, workerGeneric: string): StripNotice => ({
@@ -301,8 +340,8 @@ export function SessionCore({
             ? {
                 material: {
                   title: material.title,
+                  point: material.point,
                   body: material.body,
-                  keyPoints: material.keyPoints,
                 },
                 ...(material.image !== null &&
                 activeModel?.supportsImages
@@ -329,7 +368,7 @@ export function SessionCore({
         }
         setNotices([
           errorNotice(
-            messageForErrorCode(errorCode),
+            messageForErrorCode(errorCode, activeModel?.paid === false),
             workerTexts.translationFailed,
           ),
         ]);
@@ -508,54 +547,303 @@ export function SessionCore({
     });
   };
 
-  // The shared navbar, in the 朝礼 format: product
-  // switcher, model picker (locked to a plain name while a
-  // session is active — the choice cannot change mid-session),
-  // and the two-line usage meter. Full-page surfaces only;
-  // the Q&A pop-up keeps its own header instead.
-  const navbar = showNavbar ? (
-    <div className="flex flex-wrap items-start gap-3 border-b border-mist bg-white px-3 py-2">
-      <div className="mr-2">
-        <ProductSwitcher current={product} />
-      </div>
-      <div className="flex items-start gap-2">
-        <label
-          htmlFor={`${storagePrefix}-model`}
-          className="pt-1.5 text-[13px] font-semibold"
-        >
-          {ja.llmLabel}
-        </label>
-        <div className="w-64">
-          {phase === "active" ? (
-            <p className="flex min-h-9 items-center rounded border border-mist bg-paper px-2.5 text-[13px] font-semibold whitespace-nowrap text-coal">
-              {activeModel?.displayName ?? model}
-            </p>
-          ) : (
-            <ModelPicker
-              id={`${storagePrefix}-model`}
-              product={product}
-              value={model}
-              onChange={handleModelChange}
-              paidDisabled={paidDisabled}
+  // --- Mendan sidebar shell (full page only) ----------------
+  // The Q&A pop-up never renders this: sidebar is false
+  // there, and every branch below keeps the pop-up's exact
+  // previous markup.
+  const sidebarFieldClass =
+    "min-w-0 flex-1 rounded-[12px] bg-white px-2.5 py-2 text-sm text-[#6B6B6B] shadow-[0_1px_3px_rgb(89_89_89/0.10),0_0_0_1px_#D0D0D0] placeholder:text-graphite focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#6B6B6B]";
+  const sidebarLabelClass =
+    "w-[88px] shrink-0 text-[14px] font-semibold whitespace-nowrap text-[#6B6B6B]";
+
+  const sidebarContextFields = (
+    <div className="flex flex-col gap-4">
+      {phase === "setup" ? (
+        <>
+          <label className="flex items-center gap-2">
+            <span className={sidebarLabelClass}>{ja.contextDivisionLabel}<span className="text-red-700">＊</span></span>
+            <input
+              type="text"
+              value={division}
+              maxLength={50}
+              onChange={(event) => {
+                setDivision(event.target.value);
+              }}
+              className={sidebarFieldClass}
             />
-          )}
-        </div>
-      </div>
-      <UsageMeter parts={meter.usageParts} />
-      {navbarExtras ? (
-        <div className="ml-auto flex items-start gap-3">{navbarExtras}</div>
+          </label>
+          <label className="flex items-center gap-2">
+            <span className={sidebarLabelClass}>{ja.topicLabel}<span className="text-red-700">＊</span></span>
+            <input
+              type="text"
+              value={topic}
+              maxLength={100}
+              onChange={(event) => {
+                setTopic(event.target.value);
+              }}
+              className={sidebarFieldClass}
+            />
+          </label>
+          <label className="flex items-center gap-2">
+            <span className={sidebarLabelClass}>
+              {ja.sessionWorkerLangLabel}
+            </span>
+            <select
+              value={workerLang}
+              onChange={(event) => {
+                handleLangChange(event.target.value as LanguageCode);
+              }}
+              className={sidebarFieldClass}
+            >
+              {LANGUAGES.map((language) => (
+                <option key={language.code} value={language.code}>
+                  {language.uiNameJa}（{language.panelLabel}）
+                </option>
+              ))}
+            </select>
+          </label>
+          {modelBlocksLang ? (
+            <p className="rounded-sm bg-[#ECECEC] px-3 py-2 text-sm font-semibold text-red-700 shadow-[0_0_0_1px_#E1E1E1]">
+              {ja.unsupportedLanguageNotice.replace(
+                "{language}",
+                getLanguage(workerLang)?.uiNameJa ?? workerLang,
+              )}
+            </p>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <p className="flex items-center gap-2 text-sm text-[#6B6B6B]">
+            <span className={sidebarLabelClass}>{ja.contextDivisionLabel}</span>
+            <span className="min-w-0 flex-1 truncate">{division}</span>
+          </p>
+          <p className="flex items-center gap-2 text-sm text-[#6B6B6B]">
+            <span className={sidebarLabelClass}>{ja.topicLabel}</span>
+            <span className="min-w-0 flex-1 truncate">{topic}</span>
+          </p>
+          <p className="flex items-center gap-2 text-sm text-[#6B6B6B]">
+            <span className={sidebarLabelClass}>
+              {ja.sessionWorkerLangLabel}
+            </span>
+            <span className="min-w-0 flex-1 truncate">
+              {getLanguage(workerLang)?.uiNameJa}（{workerName}）
+            </span>
+          </p>
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-[#6B6B6B]">
+            <input
+              type="checkbox"
+              checked={autoRead}
+              onChange={(event) => {
+                setAutoRead(event.target.checked);
+              }}
+              className="accent-[#6B6B6B]"
+            />
+            {ja.sessionAutoReadLabel}
+          </label>
+          <p className="flex flex-wrap items-center gap-2 text-sm text-[#6B6B6B]">
+            <span className="rounded-sm bg-[#ECECEC] px-2 py-0.5 text-xs font-semibold text-[#6B6B6B] shadow-[0_0_0_1px_#E1E1E1]">
+              {ja.sessionStatusActive}
+            </span>
+            <span className="text-xs">{ja.sessionLockedNote}</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              void endSession();
+            }}
+            className="inline-flex min-h-10 items-center justify-center rounded-sm bg-red-50 px-4 text-sm font-semibold text-red-700 shadow-[0_0_0_1px_#FECACA] hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B]"
+          >
+            {ja.sessionEndButton}
+          </button>
+        </>
+      )}
+      {activeModel && !activeModel.paid ? (
+        <p className="flex items-start gap-2 rounded-[12px] bg-red-50 px-3 py-2.5 text-[13.5px] leading-relaxed font-medium text-red-700 shadow-[0_0_0_1px_#FECACA]">
+          <span aria-hidden="true" className="shrink-0">
+            ⚠
+          </span>
+          <span>{freeWarningText}</span>
+        </p>
       ) : null}
     </div>
-  ) : null;
+  );
 
-  // With a navbar, the phase content sits in the centred
-  // page container under the full-width bar; without one
-  // (the pop-up) the content renders exactly as before.
-  const wrapWithNavbar = (content: ReactNode): ReactNode =>
-    showNavbar ? (
-      <div className="flex min-h-0 flex-1 flex-col">
-        {navbar}
-        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 overflow-y-auto p-4">
+  const sidebarRail = (
+    <div className="flex w-[68px] shrink-0 flex-col items-center gap-2 bg-white px-2 py-3 shadow-[0_0_0_1px_#ECECEC,4px_0_16px_rgb(89_89_89/0.05)] lg:min-h-0">
+      <div
+        aria-label="Genba 翻訳"
+        title="Genba 翻訳"
+        className="flex h-10 w-10 items-center justify-center"
+      >
+        {/* Project logo, same asset as the favicon. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/icon.png"
+          alt=""
+          aria-hidden="true"
+          className="h-8 w-8 rounded-lg object-contain"
+        />
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          handleSidebarHiddenChange(false);
+        }}
+        aria-label={ja.sidebarShowLabel}
+        title={ja.sidebarShowLabel}
+        className="flex h-10 w-10 items-center justify-center rounded-sm text-[#6B6B6B] hover:bg-[#ECECEC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B]"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="h-5 w-5"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <path d="M9.5 4v16" />
+        </svg>
+      </button>
+      <div className="h-px w-full bg-[#ECECEC]" />
+      {(
+        [
+          { href: "/chourei", mark: "朝", label: ja.appTitle },
+          { href: "/kyouiku", mark: "教", label: ja.kyouikuName },
+          { href: "/mendan", mark: "面", label: ja.mendanName },
+        ] as const
+      ).map((item) => (
+        <a
+          key={item.href}
+          href={item.href}
+          aria-label={item.label}
+          aria-current={item.href === "/mendan" ? "page" : undefined}
+          className={`group relative flex h-10 w-10 items-center justify-center rounded-sm text-sm font-semibold text-[#6B6B6B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B] ${
+            item.href === "/mendan"
+              ? "bg-[#ECECEC] shadow-[0_0_0_1px_#E1E1E1]"
+              : "bg-white hover:bg-[#F6F6F6]"
+          }`}
+        >
+          {item.mark}
+          <span className="pointer-events-none absolute top-1/2 left-full z-30 ml-2 -translate-y-1/2 rounded-full bg-[#6B6B6B] px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
+            {item.label}
+          </span>
+        </a>
+      ))}
+      {activeModel && !activeModel.paid ? (
+        <div
+          role="img"
+          aria-label={freeWarningText}
+          title={freeWarningText}
+          className="group relative mt-auto flex h-10 w-10 items-center justify-center rounded-full bg-red-50 text-red-700 shadow-[0_0_0_1px_#FECACA]"
+        >
+          <span aria-hidden="true">⚠</span>
+          <span className="pointer-events-none absolute bottom-full left-0 z-30 mb-2 w-56 rounded-[12px] bg-[#6B6B6B] px-3 py-2 text-xs leading-relaxed font-semibold text-white opacity-0 transition group-hover:opacity-100">
+            {freeWarningText}
+          </span>
+        </div>
+      ) : null}
+    </div>
+  );
+
+  const sidebarShell = (
+    <div className="flex shrink-0 flex-col gap-4 bg-white px-6 py-4 shadow-[0_0_0_1px_#ECECEC,4px_0_16px_rgb(89_89_89/0.05)] lg:min-h-0 lg:w-[clamp(320px,31vw,380px)]">
+      <header className="flex items-center gap-2">
+        <div
+          aria-label="Genba 翻訳"
+          className="flex shrink-0 items-baseline gap-1.5 leading-none font-[686] text-[#6B6B6B]"
+        >
+          <span
+            aria-hidden="true"
+            className="text-[20px]"
+            style={{
+              fontFamily:
+                "var(--font-google-sans), var(--font-noto-jp), sans-serif",
+            }}
+          >
+            Genba
+          </span>
+          <span aria-hidden="true" className="text-[20px]">
+            翻訳
+          </span>
+        </div>
+        <ProductSwitcher current="mendan" variant="sidebar" />
+        <button
+          type="button"
+          onClick={() => {
+            handleSidebarHiddenChange(true);
+          }}
+          aria-label={ja.sidebarHideLabel}
+          title={ja.sidebarHideLabel}
+          className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-sm text-[#6B6B6B] hover:bg-[#ECECEC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B]"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-5 w-5"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M9.5 4v16" />
+          </svg>
+        </button>
+      </header>
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <label
+            htmlFor={`${storagePrefix}-model`}
+            className="w-[88px] shrink-0 text-[14px] font-semibold whitespace-nowrap text-[#6B6B6B]"
+          >
+            {ja.llmLabel}
+          </label>
+          <div className="min-w-0 flex-1">
+            {phase === "active" ? (
+              <p className="flex min-h-10 items-center gap-2 rounded-[12px] bg-[#F6F6F6] px-2.5 text-sm text-[#6B6B6B] shadow-[0_0_0_1px_#D0D0D0]">
+                <LockedModelSummary modelId={model} sidebar />
+              </p>
+            ) : (
+              <ModelPicker
+                id={`${storagePrefix}-model`}
+                product={product}
+                value={model}
+                onChange={handleModelChange}
+                paidDisabled={paidDisabled}
+                variant="sidebar"
+              />
+            )}
+          </div>
+        </div>
+        <div className="pl-24">
+          <UsageMeter parts={meter.usageParts} variant="inline" />
+        </div>
+        {sessionWarning ? (
+          <p className="text-sm font-semibold text-graphite">
+            {sessionWarning}
+          </p>
+        ) : null}
+      </div>
+      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 py-1">
+        {sidebarContextFields}
+      </div>
+      {sidebarBottom ? (
+        <div className="flex items-center">{sidebarBottom}</div>
+      ) : null}
+    </div>
+  );
+
+  // Full Mendan page: sidebar shell + content column on the
+  // #F6F6F6 workspace. Pop-up: content exactly as before.
+  const wrapWithSidebar = (content: ReactNode): ReactNode =>
+    sidebar ? (
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#F6F6F6] lg:flex-row lg:overflow-hidden">
+        {sidebarHidden ? sidebarRail : sidebarShell}
+        <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
           {content}
         </div>
       </div>
@@ -564,11 +852,12 @@ export function SessionCore({
     );
 
   if (phase === "setup") {
-    return wrapWithNavbar(
+    return wrapWithSidebar(
       <div className="flex flex-col gap-4">
         {intro}
-        <section className="rounded-2xl border border-mist bg-white shadow-sm p-5">
-          <div className="grid gap-4 sm:grid-cols-2">
+        {!sidebar ? (
+        <section className="rounded-2xl bg-white p-5 text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_1px_#ECECEC]">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             {!materialMode ? (
               <>
                 <label className="flex flex-col gap-1 text-sm">
@@ -597,8 +886,8 @@ export function SessionCore({
                 </label>
               </>
             ) : null}
-            <label className="flex flex-col gap-1 text-sm">
-              <span className="font-semibold">
+            <label className="flex items-center gap-3 text-sm">
+              <span className="font-semibold whitespace-nowrap">
                 {ja.sessionWorkerLangLabel}
               </span>
               <select
@@ -618,8 +907,11 @@ export function SessionCore({
             {/* The model picker and the usage meter live in
                 the navbar on full-page surfaces; in the Q&A
                 pop-up (no navbar) they stay here in the form. */}
-            {!showNavbar ? (
-              <div className="flex items-end gap-3">
+            {!sidebar ? (
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-semibold whitespace-nowrap">
+                  {ja.llmLabel}
+                </span>
                 <ModelPicker
                   id={`${storagePrefix}-model`}
                   product={product}
@@ -628,7 +920,7 @@ export function SessionCore({
                   paidDisabled={paidDisabled}
                 />
                 {meter.usageParts ? (
-                  <p className="pb-2 text-sm text-coal">
+                  <p className="text-sm whitespace-nowrap text-[#6B6B6B]">
                     {meter.usageParts.label}{" "}
                     <span
                       className={
@@ -658,6 +950,7 @@ export function SessionCore({
             </p>
           ) : null}
         </section>
+        ) : null}
 
         <div className="grid gap-4 lg:grid-cols-2">
           <ConsentPanel
@@ -666,6 +959,7 @@ export function SessionCore({
             showMendanNote={showMendanNote}
             agreed={staffAgreed}
             onAgree={setStaffAgreed}
+            variant={sidebar ? "sidebar" : "default"}
           />
           <ConsentPanel
             title={ja.sessionConsentWorkerTitle}
@@ -673,6 +967,7 @@ export function SessionCore({
             showMendanNote={showMendanNote}
             agreed={workerAgreed}
             onAgree={setWorkerAgreed}
+            variant={sidebar ? "sidebar" : "default"}
           />
         </div>
 
@@ -681,16 +976,16 @@ export function SessionCore({
             type="button"
             onClick={startSession}
             disabled={!canStart}
-            className="rounded bg-ink px-5 py-2.5 font-semibold text-white disabled:cursor-not-allowed disabled:bg-mist disabled:text-coal"
+            className="inline-flex min-h-11 items-center justify-center rounded-sm bg-[#ECECEC] px-5 text-sm font-semibold text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.08),0_0_0_1px_#E1E1E1] transition hover:shadow-[0_2px_6px_rgb(89_89_89/0.14),0_0_0_1px_#D0D0D0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B] disabled:cursor-not-allowed disabled:opacity-40"
           >
             {ja.sessionStartButton}
           </button>
           {!canStart ? (
-            <p className="text-sm text-coal">
+            <p className={sidebar ? "text-sm text-[#6B6B6B]" : "text-sm text-coal"}>
               {ja.sessionConsentRequired}
             </p>
           ) : null}
-          <p className="text-sm text-coal">{ja.sessionMicPromptNote}</p>
+          <p className={sidebar ? "text-sm text-[#6B6B6B]" : "text-sm text-coal"}>{ja.sessionMicPromptNote}</p>
         </div>
       </div>,
     );
@@ -703,8 +998,9 @@ export function SessionCore({
     (turn) => turn.direction === "worker-to-ja",
   );
 
-  return wrapWithNavbar(
+  return wrapWithSidebar(
     <div className="flex flex-col gap-3">
+      {!sidebar ? (
       <section className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-mist bg-white shadow-sm px-4 py-3 text-sm">
         <span>
           {materialMode ? (
@@ -729,10 +1025,10 @@ export function SessionCore({
         </span>
         {/* With a navbar, the locked model name lives
             there; the pop-up (no navbar) keeps it here. */}
-        {!showNavbar ? (
-          <span>
+        {!sidebar ? (
+          <span className="flex items-center gap-2">
             <span className="font-semibold">{ja.llmLabel}：</span>
-            {activeModel?.displayName ?? model}
+            <LockedModelSummary modelId={model} />
           </span>
         ) : null}
         <span>
@@ -754,21 +1050,13 @@ export function SessionCore({
           />
           {ja.sessionAutoReadLabel}
         </label>
-        <button
-          type="button"
-          onClick={() => {
-            void endSession();
-          }}
-          className="ml-auto rounded border border-red-700 px-3 py-1.5 font-semibold text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-        >
-          {ja.sessionEndButton}
-        </button>
         <span className="w-full text-xs text-coal">
           {ja.sessionLockedNote}
         </span>
       </section>
+      ) : null}
 
-      {activeModel && !activeModel.paid ? (
+      {!sidebar && activeModel && !activeModel.paid ? (
         <p className="rounded border border-mist bg-paper px-3 py-2 text-sm text-coal">
           {freeWarningText}
         </p>
@@ -777,10 +1065,14 @@ export function SessionCore({
       <section
         role="status"
         aria-label={ja.sessionStripLabel}
-        className="flex min-h-10 flex-col gap-1 rounded border-2 border-ink bg-paper px-3 py-2 text-sm"
+        className={
+          sidebar
+            ? "flex min-h-10 flex-col gap-1 rounded-[12px] bg-white px-3 py-2 text-sm text-[#6B6B6B] shadow-[0_1px_3px_rgb(89_89_89/0.10),0_0_0_1px_#D0D0D0]"
+            : "flex min-h-10 flex-col gap-1 rounded border-2 border-ink bg-paper px-3 py-2 text-sm"
+        }
       >
         {notices.length === 0 ? (
-          <p className="text-coal">{ja.sessionStripLabel}</p>
+          <p className={sidebar ? "text-graphite" : "text-coal"}>{ja.sessionStripLabel}</p>
         ) : (
           notices.map((notice, index) => (
             <div
@@ -827,6 +1119,7 @@ export function SessionCore({
             submitTurn("ja");
           }}
           onRevert={revertTurn}
+          variant={sidebar ? "sidebar" : "default"}
         />
         <SessionColumn
           side="worker"
@@ -849,6 +1142,7 @@ export function SessionCore({
             submitTurn("worker");
           }}
           onRevert={revertTurn}
+          variant={sidebar ? "sidebar" : "default"}
         />
       </div>
       {confirmDialog}
@@ -862,8 +1156,8 @@ export function SessionCore({
 export interface SessionMaterial {
   deckTitle: string;
   title: string;
+  point: string;
   body: string;
-  keyPoints: string[];
   image: { mediaType: SlideImageMediaType; dataBase64: string } | null;
 }
 
@@ -879,19 +1173,26 @@ interface SessionCoreProps {
   intro?: ReactNode;
   // Which product's model lineup the picker offers.
   product?: ProductId;
-  // Full-page surfaces (the 面談 page) show the shared
-  // navbar in the 朝礼 format — product switcher, model
-  // picker, usage meter — above the phase content, which
-  // then sits in the page container. The 教育 Q&A pop-up
-  // leaves it off: it has its own header.
-  showNavbar?: boolean;
-  // Extra controls at the navbar's right end (the host
-  // page's session warning and delete-session button).
-  navbarExtras?: ReactNode;
+  // The full 面談 page renders the white sidebar shell
+  // (Genba wordmark, product dropdown, model, context
+  // fields, live-session controls) beside the phase
+  // content. The 教育 Q&A pop-up leaves it off: it has its
+  // own header and must not get the sidebar.
+  sidebar?: boolean;
+  // Anchored at the sidebar's bottom (the host page's
+  // delete-session button; Mendan has no upload/download).
+  sidebarBottom?: ReactNode;
+  // Session warning shown under the usage meter in the
+  // sidebar.
+  sessionWarning?: string | null;
   // The active slide on the Kyouiku pop-up (KYO-11, KYO-12);
   // its presence switches the context from the division/topic
   // fields to the material itself.
   material?: SessionMaterial | null;
+  // Pop-up host: phase mirror + end-session handle so its
+  // header button can become セッションを終了 while live.
+  onPhaseChange?: (phase: "setup" | "active") => void;
+  endSessionRef?: { current: (() => Promise<void>) | null };
 }
 
 function ConsentPanel({
@@ -900,22 +1201,35 @@ function ConsentPanel({
   showMendanNote,
   agreed,
   onAgree,
+  variant = "default",
 }: {
   title: string;
   texts: ReturnType<typeof getSessionTexts>;
   showMendanNote: boolean;
   agreed: boolean;
   onAgree: (next: boolean) => void;
+  variant?: "default" | "sidebar";
 }) {
+  const sidebar = variant === "sidebar";
   return (
-    <section className="rounded-2xl border border-mist bg-white shadow-sm p-5">
+    <section
+      className={
+        sidebar
+          ? "rounded-2xl bg-white p-5 text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_1px_#ECECEC]"
+          : "rounded-2xl border border-mist bg-white shadow-sm p-5"
+      }
+    >
       <h2 className="font-semibold">{title}</h2>
       <h3 className="mt-3 font-semibold">{texts.consentTitle}</h3>
-      <p className="mt-1 text-sm leading-relaxed text-coal">
+      <p
+        className={`mt-1 text-sm leading-relaxed ${sidebar ? "text-[#6B6B6B]" : "text-coal"}`}
+      >
         {texts.consentBody}
       </p>
       {showMendanNote ? (
-        <p className="mt-2 text-sm leading-relaxed text-coal">
+        <p
+          className={`mt-2 text-sm leading-relaxed ${sidebar ? "text-[#6B6B6B]" : "text-coal"}`}
+        >
           {texts.mendanNote}
         </p>
       ) : null}
@@ -926,6 +1240,7 @@ function ConsentPanel({
           onChange={(event) => {
             onAgree(event.target.checked);
           }}
+          className={sidebar ? "accent-[#6B6B6B]" : undefined}
         />
         {texts.agreeLabel}
       </label>
@@ -948,6 +1263,7 @@ function SessionColumn({
   onMic,
   onSubmit,
   onRevert,
+  variant = "default",
 }: {
   side: Side;
   workerLang: LanguageCode;
@@ -963,15 +1279,29 @@ function SessionColumn({
   onMic: () => void;
   onSubmit: () => void;
   onRevert: (entry: TurnEntry) => void;
+  variant?: "default" | "sidebar";
 }) {
+  const sidebar = variant === "sidebar";
   return (
-    <section className="flex flex-col overflow-hidden rounded-2xl border border-mist bg-white shadow-sm">
-      <header className="bg-mist px-4 py-2 text-sm font-semibold text-ink">
+    <section
+      className={
+        sidebar
+          ? "flex flex-col overflow-hidden rounded-2xl bg-white text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_1px_#ECECEC]"
+          : "flex flex-col overflow-hidden rounded-2xl border border-mist bg-white shadow-sm"
+      }
+    >
+      <header
+        className={
+          sidebar
+            ? "bg-[#ECECEC] px-4 py-2 text-center text-sm font-semibold text-[#6B6B6B]"
+            : "bg-mist px-4 py-2 text-center text-sm font-semibold text-ink"
+        }
+      >
         {sourceLabel} → {targetLabel}
       </header>
       <div className="flex h-72 flex-col gap-3 overflow-y-auto p-4">
         {entries.length === 0 ? (
-          <p className="text-sm text-coal">{ja.sessionTranscriptEmpty}</p>
+          <p className={`text-sm ${sidebar ? "text-graphite" : "text-coal"}`}>{ja.sessionTranscriptEmpty}</p>
         ) : (
           entries.map((entry) => (
             <TurnEntryView
@@ -980,51 +1310,104 @@ function SessionColumn({
               side={side}
               workerLang={workerLang}
               onRevert={onRevert}
+              variant={variant}
             />
           ))
         )}
       </div>
-      <div className="flex flex-col gap-2 border-t border-mist p-4">
-        <textarea
-          value={input}
-          rows={3}
-          placeholder={ja.sessionInputPlaceholder}
-          onChange={(event) => {
-            onInputChange(event.target.value);
-          }}
-          className="field"
-        />
-        {listening ? (
-          <p className="text-sm text-coal">
-            {ja.sessionListeningLabel}
-            {interim !== "" ? ` ${interim}` : ""}
-          </p>
-        ) : null}
-        {!asrSupported ? (
-          <p className="text-sm text-coal">{ja.sessionAsrUnsupported}</p>
-        ) : null}
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={onMic}
-            disabled={!asrSupported || translating}
-            aria-pressed={listening}
-            className="flex-1 rounded bg-ink px-4 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:bg-mist disabled:text-coal"
-          >
-            {ja.sessionMicLabel}
-            {listening ? `（${ja.sessionListeningLabel}）` : ""}
-          </button>
-          <button
-            type="button"
-            onClick={onSubmit}
-            disabled={
-              translating || listening || input.trim() === ""
-            }
-            className="rounded border border-ink px-5 py-3 font-semibold text-ink disabled:cursor-not-allowed disabled:border-mist disabled:text-coal"
-          >
-            {ja.translateButton}
-          </button>
+      <div
+        className={`flex flex-col gap-2 p-4 ${sidebar ? "shadow-[0_-1px_0_#ECECEC]" : "border-t border-mist"}`}
+      >
+        {/* Composer, same pattern as Chourei: one rounded
+            box, textarea on top, mic circle bottom-left,
+            translate pill bottom-right. No counter. */}
+        <div
+          className={
+            sidebar
+              ? "rounded-3xl bg-white shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_1px_#D0D0D0] transition-shadow focus-within:shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_2px_#6B6B6B]"
+              : "rounded-3xl bg-white shadow-[0_0_0_1px_#C9C9C9] transition-shadow focus-within:shadow-[0_0_0_2px_#3F3F3F]"
+          }
+        >
+          <textarea
+            value={input}
+            rows={3}
+            placeholder={ja.sessionInputPlaceholder}
+            onChange={(event) => {
+              onInputChange(event.target.value);
+            }}
+            className={`max-h-[220px] w-full resize-none bg-transparent px-3.5 pt-2.5 text-[15px] leading-relaxed outline-none placeholder:text-graphite ${
+              sidebar ? "text-[#6B6B6B]" : "text-coal"
+            }`}
+          />
+          <div className="flex items-center gap-2 px-2 pb-2">
+            <button
+              type="button"
+              onClick={onMic}
+              disabled={!asrSupported || translating}
+              aria-pressed={listening}
+              aria-label={ja.sessionMicLabel}
+              title={ja.sessionMicLabel}
+              className={
+                sidebar
+                  ? `flex h-10 w-10 items-center justify-center rounded-full text-[#6B6B6B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B] disabled:cursor-not-allowed disabled:opacity-40 ${
+                      listening
+                        ? "bg-[#ECECEC] shadow-[0_0_0_1px_#D0D0D0]"
+                        : "bg-white shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_1px_#ECECEC] hover:bg-[#F6F6F6]"
+                    }`
+                  : `flex h-10 w-10 items-center justify-center rounded-full text-ink disabled:cursor-not-allowed disabled:opacity-40 ${
+                      listening
+                        ? "bg-mist shadow-[0_0_0_1px_#C9C9C9]"
+                        : "bg-white shadow-[0_0_0_1px_#C9C9C9] hover:bg-paper"
+                    }`
+              }
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="9" y="2" width="6" height="12" rx="3" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <path d="M12 19v3" />
+              </svg>
+            </button>
+            {listening ? (
+              <span
+                role="status"
+                className={`flex items-center gap-1.5 text-xs font-semibold ${
+                  sidebar ? "text-graphite" : "text-coal"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 animate-pulse rounded-full bg-red-600"
+                />
+                {ja.sessionListeningLabel}
+                {interim !== "" ? ` ${interim}` : ""}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              onClick={onSubmit}
+              disabled={translating || listening || input.trim() === ""}
+              className={
+                sidebar
+                  ? "ml-auto inline-flex min-h-10 items-center justify-center rounded-full bg-[#ECECEC] px-5 text-sm font-semibold text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.08),0_0_0_1px_#E1E1E1] transition hover:shadow-[0_2px_6px_rgb(89_89_89/0.14),0_0_0_1px_#D0D0D0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B] disabled:cursor-not-allowed disabled:opacity-40"
+                  : "ml-auto inline-flex min-h-10 items-center justify-center rounded-full bg-ink px-5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-mist disabled:text-coal"
+              }
+            >
+              {ja.translateButton}
+            </button>
+          </div>
         </div>
+        {!asrSupported ? (
+          <p className={`text-sm ${sidebar ? "text-graphite" : "text-coal"}`}>{ja.sessionAsrUnsupported}</p>
+        ) : null}
       </div>
     </section>
   );
@@ -1035,19 +1418,28 @@ function TurnEntryView({
   side,
   workerLang,
   onRevert,
+  variant = "default",
 }: {
   entry: TurnEntry;
   side: Side;
   workerLang: LanguageCode;
   onRevert: (entry: TurnEntry) => void;
+  variant?: "default" | "sidebar";
 }) {
+  const sidebar = variant === "sidebar";
   const [inspected, setInspected] = useState<number | null>(null);
   // The translation's language is the other side's: a
   // Japanese turn lands in the worker's language, a worker
   // turn lands in Japanese.
   const translationCode = side === "ja" ? workerLang : "ja";
   return (
-    <article className="rounded border border-mist p-3">
+    <article
+      className={
+        sidebar
+          ? "rounded-sm bg-white p-3 shadow-[0_0_0_1px_#ECECEC]"
+          : "rounded border border-mist p-3"
+      }
+    >
       <p
         lang={side === "ja" ? "ja" : workerLang}
         className="text-sm leading-relaxed"
@@ -1059,11 +1451,13 @@ function TurnEntryView({
         />
       </p>
       {inspected !== null && entry.corrections[inspected] ? (
-        <p className="mt-1 text-xs text-coal">
+        <p className={`mt-1 text-xs ${sidebar ? "text-graphite" : "text-coal"}`}>
           {ja.sessionOriginalLabel}：「{entry.corrections[inspected].from}」
         </p>
       ) : null}
-      <div className="mt-2 flex items-start gap-2 border-t border-mist pt-2">
+      <div
+        className={`mt-2 flex items-start gap-2 pt-2 ${sidebar ? "shadow-[0_-1px_0_#ECECEC]" : "border-t border-mist"}`}
+      >
         <p
           lang={translationCode}
           aria-live="polite"
@@ -1073,7 +1467,11 @@ function TurnEntryView({
         >
           {entry.translation}
         </p>
-        <SpeakButton code={translationCode} text={entry.translation} />
+        <SpeakButton
+          code={translationCode}
+          text={entry.translation}
+          variant={sidebar ? "panel" : "default"}
+        />
       </div>
       {entry.numberMismatch ? (
         <p className="mt-1 text-sm font-semibold text-red-700">
@@ -1091,7 +1489,11 @@ function TurnEntryView({
           onClick={() => {
             onRevert(entry);
           }}
-          className="mt-2 min-h-9 rounded border border-ink px-3 py-1 text-sm font-semibold text-ink"
+          className={
+            sidebar
+              ? "mt-2 min-h-10 rounded-sm bg-white px-3 py-1 text-sm font-semibold text-[#6B6B6B] shadow-[0_0_0_1px_#ECECEC] hover:bg-[#F6F6F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B]"
+              : "mt-2 min-h-10 rounded border border-ink px-3 py-1 text-sm font-semibold text-ink"
+          }
         >
           {ja.sessionRevertButton}
         </button>

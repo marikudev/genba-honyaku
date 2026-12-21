@@ -13,10 +13,10 @@ import { sanitizeDecks, type Deck } from "@/lib/decks";
 // do not survive a reload. The fallback is a capability
 // degradation, never a silent data promise.
 
-const DB_NAME = "shokuba-connect";
+const DB_NAME = "genba-honyaku";
 const DB_VERSION = 1;
 const STORE_NAME = "decks";
-const CHANNEL_NAME = "shokuba-decks-v1";
+const CHANNEL_NAME = "genba-honyaku-decks-v1";
 
 let memoryFallback: Deck[] | null = null;
 let dbPromise: Promise<IDBDatabase | null> | null = null;

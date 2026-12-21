@@ -4,10 +4,11 @@ export const ja = {
   appTitle: "朝礼",
   appDescription: "朝礼・面談・教育の翻訳で、職場の言葉の壁をなくすWebアプリ",
 
-  // Shokuba Connect (umbrella) strings.
-  shokubaTitle: "職場コネクト",
-  shokubaLead:
-    "職場コネクトは、朝礼の連絡と面談の会話、教育の教材を、スタッフ一人ひとりの母国語に翻訳するWebアプリです。",
+  // Genba Honyaku (umbrella) strings. The display name
+  // mixes romaji and kanji, Google Translate style.
+  genbaTitle: "Genba 翻訳",
+  genbaLead:
+    "Genba 翻訳は、朝礼の連絡と面談の会話、教育の教材を、スタッフ一人ひとりの母国語に翻訳するWebアプリです。",
   choureiTagline:
     "朝礼の連絡事項を7言語に翻訳し、カードに保存して、そのままモニターに表示できます。",
   mendanName: "面談",
@@ -26,7 +27,9 @@ export const ja = {
   kyouikuUntitledSlide: "（タイトルなし）",
   kyouikuNewDeckButton: "新しいデッキ",
   kyouikuDeckTitleLabel: "デッキ名",
-  kyouikuDeckThemeLabel: "訓練テーマ",
+  // Sidebar field label as in Malik's Kyouiku reference
+  // image (2026-12-17): テーマ, not 訓練テーマ.
+  kyouikuDeckThemeLabel: "テーマ",
   kyouikuNoDeckMessage:
     "デッキがありません。「新しいデッキ」から作成してください。",
   kyouikuDeleteDeckButton: "デッキを削除",
@@ -43,26 +46,24 @@ export const ja = {
   // discoverable.
   kyouikuSlideDragHint: "ドラッグで並べ替えできます",
   kyouikuSlideTitleLabel: "タイトル",
+  kyouikuSlidePointLabel: "ポイント",
   kyouikuSlideBodyLabel: "本文",
-  kyouikuSlidePointsLabel: "ポイント",
-  kyouikuAddPointButton: "ポイントを追加",
-  kyouikuRemovePointButton: "削除",
   kyouikuImageLabel: "画像（任意・1枚まで）",
   kyouikuImageAddButton: "画像を選ぶ",
   kyouikuImageRemoveButton: "画像を削除",
   kyouikuImageError:
     "画像を読み込めませんでした。JPEG・PNG・WebP形式で、6MB以下、一辺4096ピクセル以下の画像を選んでください。",
   kyouikuLangsLabel: "翻訳先の言語",
-  kyouikuTranslateButton: "翻訳する",
-  kyouikuRetranslateButton: "再翻訳する",
+  kyouikuTranslateButton: "翻訳",
+  kyouikuRetranslateButton: "翻訳",
   kyouikuImageUnsupportedNotice:
-    "選択中のモデルは画像に対応していません。このスライドの画像は翻訳に使われません。画像を使うには、画像対応のモデルを選んでください。",
+    "選択中のモデルは画像に対応していません。このスライドの画像は翻訳に使われません。画像を使うには、有料モデルに切り替えてください。",
   // Shown while a model that cannot read images is selected
   // and the slide has no image: the operator hears up front
   // that this model translates text only.
   kyouikuTextOnlyModelNotice:
     "選択中のモデルは画像を解析しません。文章のみを翻訳します。",
-  kyouikuTextOnlyButton: "テキストのみ翻訳する",
+  kyouikuTextOnlyButton: "テキストのみ翻訳",
   kyouikuFreeModelImageWarning:
     "無料モデル使用中：入力した文章と画像は、提供元が学習に利用される場合があります。機密情報は入力しないでください。",
   kyouikuResultsTitle: "翻訳結果",
@@ -85,9 +86,9 @@ export const ja = {
   sessionWorkerLangLabel: "相手の言語",
   sessionJapaneseLabel: "日本語",
   sessionStartButton: "セッションを開始する",
-  sessionEndButton: "セッションを終了",
+  sessionEndButton: "面談を終了",
   sessionEndConfirm:
-    "セッションを終了しますか？会話の記録はアプリに残りません。",
+    "面談を終了しますか？会話の記録はアプリに残りません。",
   sessionStatusActive: "セッション中",
   sessionStatusSetup: "開始前",
   sessionConsentStaffTitle: "スタッフ側の確認",
@@ -116,8 +117,9 @@ export const ja = {
   sessionMaterialLabel: "表示中のスライド",
   sessionDeckLabel: "教材",
   kyouikuQaOpenButton: "通訳ポップアップを開く",
-  kyouikuQaTitle: "質問・相談（通訳ポップアップ）",
+  kyouikuQaTitle: "質問・相談",
   kyouikuQaCloseButton: "閉じる",
+  kyouikuQaEndButton: "セッションを終了",
   kyouikuQaIntro:
     "表示中のスライドについての質問や相談を、通訳しながら話せます。スライドの文章と画像が、会話の文脈として使われます。",
   sessionAutoReadLabel: "新しい翻訳を自動で読み上げる",
@@ -126,7 +128,6 @@ export const ja = {
   sessionTranscriptEmpty: "まだ会話がありません",
   sessionStripLabel: "お知らせ",
   sessionInputPlaceholder: "話した内容がここに表示されます",
-  productHomeLead: "利用するサービスを選んでください。",
   creditFloorNotice:
     "クレジット残高が少なくなりました。有料モデルを使うには、クレジットを追加するか、無料モデルに切り替えてください。",
   mendanIntro:
@@ -156,7 +157,7 @@ export const ja = {
   // other check notices, until the operator reviews it.
   deviceNoticeTitle: "このアプリはパソコン専用です",
   deviceNoticeBody:
-    "職場コネクトは、パソコンでの利用を前提に設計されています。スマートフォン・タブレットからはご利用いただけません。お手数ですが、パソコンのブラウザからアクセスしてください。",
+    "Genba 翻訳は、パソコンでの利用を前提に設計されています。スマートフォン・タブレットからはご利用いただけません。お手数ですが、パソコンのブラウザからアクセスしてください。",
 
   // Context bar (labels from the PRD section 6 layout). There is
   // no separate industry field: the operator writes the industry
@@ -185,7 +186,7 @@ export const ja = {
   voiceListeningLabel: "聞き取り中…",
   voiceErrorGeneric: "音声入力に失敗しました",
   charUnit: "文字",
-  translateButton: "翻訳する",
+  translateButton: "翻訳",
 
   // Card sidebar (status names are the PRD's own terms)
   cardsTitle: "カード",
@@ -229,7 +230,10 @@ export const ja = {
   // アップロード rather than the loanwords エクスポート /
   // インポート, so factory staff meet familiar terms.
   exportButton: "ダウンロード",
-  importButton: "JSONをアップロード",
+  // Shortened from JSONをアップロード (Malik, 2026-12-17) so
+  // the sidebar bottom row stays one line and pairs evenly
+  // with ダウンロード; the file format is still JSON.
+  importButton: "アップロード",
   exportJsonLabel: "JSONをダウンロード",
   exportPdfLabel: "PDFをダウンロード",
   importConfirmMessage:
@@ -240,9 +244,9 @@ export const ja = {
   printSheetTitle: "翻訳結果一覧",
 
   // Delete session (the button name is the PRD's own term)
-  deleteSessionButton: "セッションを削除",
+  deleteSessionButton: "利用終了・端末データ消去",
   deleteSessionConfirmMessage:
-    "セッションを削除しますか？保存したカードと教材デッキ、入力内容はすべて消えます。",
+    "利用終了・端末データ消去をしますか？保存したカードと教材デッキ、入力内容はすべて消えます。",
   deleteConfirmButton: "削除する",
 
   // Shown in the context bar during the last hour before the
@@ -260,15 +264,10 @@ export const ja = {
   gateTitle: "OpenRouter APIキーの入力",
   // How the BYOK flow works and what happens to the key.
   gateGuide: [
-    "このアプリは、利用者ご自身のOpenRouter APIキーで動作します。キーをお持ちでない方は、OpenRouterに登録のうえ、キーを作成してください。",
-    "有料モデルをご利用いただくには、OpenRouterのアカウントへのクレジットのご入金が必要です。APIキーだけでは翻訳できません。",
-    // GC-06 layer 2 guidance: a key limit makes the $1 floor
-    // verifiable instead of assumed.
-    "APIキーには上限額（キーリミット）の設定をおすすめします。キーの残り枠が少なくなると、有料モデルは自動で停止します。",
-    // The free-model exception, stated before the operator starts
-    //; it sits directly under the paid-model line above.
-    "無料モデルを選んだ場合、入力した文章（教育では画像も含みます）が提供元の学習に利用される場合があります。",
-    "入力したAPIキーは、このブラウザのCookieにのみ保存されます（有効期間は24時間）。本アプリのサーバーやログに保存されることはなく、入力後に画面へ表示されることもありません。共有のパソコンをご利用の場合は、作業の終了時に必ず「セッションを削除」を押してください。",
+    "ご自身のOpenRouter APIキーで動作します。有料モデルにはクレジット残高が必要です。",
+    "APIキーには上限額（キーリミット）の設定をおすすめします。",
+    "無料モデルでは、入力した文章（教育では画像も）が学習に利用される場合があります。",
+    "APIキーはこのブラウザのCookieにのみ保存されます（24時間）。共有パソコンでは終了時に「利用終了・端末データ消去」を押してください。",
   ],
   getKeyButton: "OpenRouterでキーを取得・確認する",
   // Separator between the start button and the key button, which
@@ -330,10 +329,10 @@ export const ja = {
     "※開始するには、上記の「上記の注意事項を理解しました」へのチェックが必要です。",
   gatePrivacyTitle: "データの取り扱いについて",
   gatePrivacyNotes: [
-    "本アプリは、入力した文章・翻訳結果・カードの内容をサーバーに保存しません。企業の情報と機密を守るための仕様です。",
-    "翻訳のため、入力した文章はOpenRouterを通じてAIモデルへ送信されます。送信された文章が本アプリ側に蓄積・保存されることはありません。",
-    "作業データは、すべてこのブラウザの中にのみ保持されます。「セッションを削除」を押すと、APIキー・カード・教材デッキ・入力内容がこのブラウザから消去されます。",
-    "カードに保存した内容は、APIキーのセッション（24時間）が終了しても消えません。再度APIキーを入力すれば、そのまま使い続けられます。残しておきたい翻訳結果は、念のためメモ帳やWordなど、別の文書にもコピーして保存してください。",
+    "入力した文章・翻訳結果は、本アプリのサーバーに保存されません。",
+    "翻訳のため、文章はOpenRouterを通じてAIモデルへ送信されます。",
+    "作業データはこのブラウザの中にのみ保持されます。「利用終了・端末データ消去」で消去できます。",
+    "カードの内容はセッション終了後も残ります。大切な結果は別の文書にもコピーしてください。",
   ],
   consentLabel: "上記の注意事項を理解しました",
   apiKeyLabel: "APIキー",
@@ -423,10 +422,13 @@ export const ja = {
   modelChipPaid: "有料",
   modelChipFree: "無料",
   modelChipValue: "割安",
+  llmFailedFreeHint: "別のモデルをお試しください。",
   modelChipRecommended: "おすすめ",
   // One-line descriptions under a model's name in the picker, keyed
   // by model id. No model currently carries one.
-  modelPickerNotes: {} as Record<string, string>,
+  modelPickerNotes: {
+    "sakana/fugu-max": "GPT-6 Luna より高価格帯のモデル",
+  } as Record<string, string>,
   // Always-visible warning strip on the main screen while the free
   // model is the selected one: choosing that model is the
   // one case where the provider may train on the input text.
@@ -456,7 +458,8 @@ export const ja = {
     rate_limited: "利用制限に達しました。しばらくしてからお試しください",
     credits_or_quota: "クレジット残高が不足しています",
     llm_failed: "翻訳に失敗しました",
-    timeout: "時間切れです",
+    timeout:
+      "時間切れです。利用者が多く、混み合っている可能性があります。別のモデルをお試しください。",
     bad_output: "翻訳に失敗しました",
     // the free model's endpoint refused to serve — most
     // often because the key owner's own OpenRouter account does

@@ -30,6 +30,23 @@ describe("ProductSwitcher", () => {
     }
   });
 
+  it("the sidebar variant lists products in the 朝礼・教育・面談 order", () => {
+    render(<ProductSwitcher current="chourei" variant="sidebar" />);
+    const toggle = screen.getByRole("button", { name: ja.appTitle });
+    fireEvent.click(toggle);
+    const items = screen.getAllByRole("menuitem");
+    expect(items.map((item) => item.getAttribute("href"))).toEqual([
+      "/chourei",
+      "/kyouiku",
+      "/mendan",
+    ]);
+    expect(items.map((item) => item.textContent)).toEqual([
+      `${ja.appTitle} Workspace`,
+      `${ja.kyouikuName} Workspace`,
+      `${ja.mendanName} Workspace`,
+    ]);
+  });
+
   it("Escape closes the menu", () => {
     render(<ProductSwitcher current="kyouiku" />);
     const toggle = screen.getByRole("button", { name: ja.kyouikuName });

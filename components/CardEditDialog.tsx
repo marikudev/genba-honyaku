@@ -48,12 +48,12 @@ export function CardEditDialog({
   const titleMissing = title.trim() === "";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgb(89_89_89/0.35)] p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={ja.cardEditDialogTitle}
-        className="w-full max-w-md rounded-2xl border border-mist bg-white p-4 shadow-xl"
+        className="w-full max-w-md rounded-2xl bg-white p-4 text-[#6B6B6B] shadow-[0_8px_24px_rgb(89_89_89/0.12),0_0_0_1px_#ECECEC]"
       >
         <h2 className="text-base font-semibold">
           {ja.cardEditDialogTitle}
@@ -89,7 +89,7 @@ export function CardEditDialog({
                 }
               })();
             }}
-            className="min-h-9 rounded border border-red-700 px-3 text-[13px] font-semibold text-red-700"
+            className="inline-flex min-h-10 items-center justify-center rounded-full bg-red-50 px-[18px] text-sm font-semibold text-red-700 shadow-[0_0_0_1px_#FECACA] hover:bg-red-100"
           >
             {ja.cardDeleteButton}
           </button>

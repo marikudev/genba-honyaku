@@ -22,13 +22,13 @@ const PNG_1X1_BASE64 =
 function translatedSlide(): SlideData {
   const slide = createSlide("s1");
   slide.title = "避難訓練";
+  slide.point = "正門前に集合";
   slide.body = "明日10時から行います。";
-  slide.points = ["集合場所は正門前"];
   slide.results = {
     en: {
       title: "Evacuation drill",
+      point: "Gather at the main gate",
       body: "Held tomorrow at 10:00.",
-      points: ["Gather at the main gate"],
     },
   };
   slide.translatedSource = slideSource(slide);
@@ -46,9 +46,8 @@ describe("slideStatus (KYO-04)", () => {
 
     // Any text change after the results makes it stale...
     expect(slideStatus({ ...done, body: "明後日に変更。" })).toBe("stale");
-    expect(
-      slideStatus({ ...done, points: ["集合場所は裏門"] }),
-    ).toBe("stale");
+    expect(slideStatus({ ...done, title: "火災訓練" })).toBe("stale");
+    expect(slideStatus({ ...done, point: "裏門前に集合" })).toBe("stale");
     // ...and so does adding an image (KYO-04: image changes
     // count exactly like text changes).
     expect(
@@ -82,6 +81,48 @@ describe("sanitizeDecks", () => {
     expect(clean).toHaveLength(1);
     expect(clean[0].title).toBe("火災訓練");
     expect(Object.keys(clean[0].slides[0].results)).toEqual(["en"]);
+    // Old points data is stripped on load (2026-12-17
+    // removal): neither the slide nor its results keep it.
+    expect(clean[0].slides[0]).not.toHaveProperty("points");
+    expect(clean[0].slides[0].results.en).toEqual({
+      title: "x",
+      point: "",
+      body: "y",
+    });
+  });
+
+  it("strips points from an old deck with points everywhere", () => {
+    const old = {
+      id: "d-old",
+      title: "旧デッキ",
+      theme: "",
+      division: "",
+      updatedAt: 1,
+      slides: [
+        {
+          id: "s-old",
+          title: "避難訓練",
+          body: "明日行います。",
+          points: ["正門前に集合"],
+          image: null,
+          results: {
+            en: { title: "Drill", body: "Tomorrow.", points: ["Gate"] },
+          },
+          translatedSource: {
+            title: "避難訓練",
+            body: "明日行います。",
+            points: ["正門前に集合"],
+            imageHash: null,
+          },
+          translatedModel: "particle-ai/particle-1",
+        },
+      ],
+    };
+    const clean = sanitizeDecks([old]);
+    expect(clean).toHaveLength(1);
+    expect(JSON.stringify(clean)).not.toContain("points");
+    expect(JSON.stringify(clean)).not.toContain("正門前に集合");
+    expect(slideStatus(clean[0].slides[0])).toBe("translated");
   });
 
   it("drops an image whose bytes do not verify", () => {

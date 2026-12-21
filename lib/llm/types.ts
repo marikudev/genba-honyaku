@@ -34,8 +34,8 @@ export interface LlmSlideRequest {
   theme: string;
   division: string;
   title: string;
+  point: string;
   body: string;
-  points: readonly string[];
   langs: readonly LanguageCode[];
   glossaryLines: string[];
   // The slide's image, when the request carries one. The route
@@ -49,8 +49,8 @@ export interface LlmSlideRequest {
 
 export interface SlideTranslationParts {
   title: string;
+  point: string;
   body: string;
-  points: string[];
 }
 
 export interface LlmSlideResult {
@@ -70,8 +70,8 @@ export type TurnLanguage = LanguageCode | "ja";
 // context the turn is understood and corrected against.
 export interface TurnMaterial {
   title: string;
+  point: string;
   body: string;
-  keyPoints: string[];
 }
 
 export interface LlmTurnRequest {

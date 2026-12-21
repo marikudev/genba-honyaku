@@ -1,26 +1,30 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId } from "react";
 
-// The context bar across the top of the main screen. It holds
-// the product switcher (the current product's name with a
-// dropdown of the three products), the model picker (moved
-// up from the input column, so the choice stays visible in
-// both display modes), the credit display right beside it,
-// the two required context fields (業種・部署 and 話題 —
+// The Chourei context controls, relocated from the old top
+// navbar into the sidebar shell in Tahap C1. The contents
+// themselves move as they were — model picker, usage meter,
+// and the two required context fields （業種・部署 and 話題;
 // translation stays disabled until both are filled, so the
-// model always knows what is being discussed), and, at the
-// right end, the session expiry warning and the
-// delete-session button.
+// model always knows what is being discussed) — stacked in
+// the order Malik locked for the sidebar: model row, usage
+// row under the model field, then the two context rows,
+// each label inline with its field to save space. The
+// product dropdown and collapse control live in the sidebar
+// header (page), and the delete-session button is exported
+// separately below so the page can anchor it in the sidebar
+// bottom row (Tahap C2 grouped it there, soft-destructive,
+// with アップロード/ダウンロード on the right).
 //
 // There is no separate industry field: the division field is
-// free text, its label names both halves (業種・部署), and its
-// placeholder shows the pattern to follow — industry and
-// workplace first, then the division — so one input carries
-// the complete context the model receives.
+// free text, its label names both halves （業種・部署）, and
+// its placeholder shows the pattern to follow — industry
+// and workplace first, then the division — so one input
+// carries the complete context the model receives.
 
+import { useConfirmDialog } from "@/components/ConfirmDialog";
 import { ModelPicker } from "@/components/ModelPicker";
-import { ProductSwitcher } from "@/components/ProductSwitcher";
 import { UsageMeter } from "@/components/UsageMeter";
 import { ja } from "@/lib/i18n/ja";
 import { MAX_DIVISION_LENGTH, MAX_TOPIC_LENGTH } from "@/lib/validate";
@@ -37,13 +41,11 @@ interface ContextBarProps {
   topic: string;
   onDivisionChange: (value: string) => void;
   onTopicChange: (value: string) => void;
-  onDeleteSession: () => void;
   // Expiry reminder text: shown only during the last hour of
   // the session; null hides it.
   sessionWarning?: string | null;
-  // The usage meter (GC-05), shown beside the model picker
-  // in two small lines: the label, then the amount under it.
-  // Null hides it (usage unavailable).
+  // The usage meter (GC-05), shown as one small row under
+  // the model field. Null hides it (usage unavailable).
   usageParts?: { label: string; amount: string; green: boolean } | null;
 }
 
@@ -55,53 +57,47 @@ export function ContextBar({
   topic,
   onDivisionChange,
   onTopicChange,
-  onDeleteSession,
   sessionWarning,
   usageParts,
 }: ContextBarProps) {
-  const [deleteArmed, setDeleteArmed] = useState(false);
   const modelSelectId = useId();
   return (
-    <div className="flex flex-wrap items-start gap-3 border-b border-mist bg-white px-3 py-2">
-      {/* The product switcher opens the bar: the current
-          product's name with the three products in a
-          dropdown. The right margin keeps the title clear of
-          the model picker beside it. */}
-      <div className="mr-2">
-        <ProductSwitcher current="chourei" />
-      </div>
-      {/* The model picker follows: it used to sit in the
-          input column, where display mode hid it entirely. */}
-      <div className="flex items-start gap-2">
+    <div className="flex flex-col gap-4">
+      {/* Model row: label inline, picker filling the rest of
+          the row. */}
+      <div className="flex items-center gap-2">
         <label
           htmlFor={modelSelectId}
-          className="pt-1.5 text-[13px] font-semibold"
+          className="w-[88px] shrink-0 text-[14px] font-semibold whitespace-nowrap text-[#6B6B6B]"
         >
           {ja.llmLabel}
         </label>
-        <div className="w-64">
+        <div className="min-w-0 flex-1">
           <ModelPicker
             id={modelSelectId}
             value={model}
             onChange={onModelChange}
             paidDisabled={paidDisabled}
+            variant="sidebar"
           />
         </div>
       </div>
-      {/* The usage meter sits beside the picker (the
-          shared two-line format); the right margin keeps
-          it clear of the context fields that follow. */}
-      <UsageMeter parts={usageParts ?? null} className="mr-5" />
+      {/* Usage row, indented to sit under the model field. */}
+      <UsageMeter
+        parts={usageParts ?? null}
+        variant="inline"
+        className="pl-24"
+      />
       {/* The merged context field: industry, workplace and
           division in one free-text input (max 50 characters,
           enforced with maxLength). The label names both
           halves of the field and the placeholder shows an
           example of the pattern. */}
-      <label className="flex items-center gap-2 pt-0.5 text-sm">
-        <span className="font-bold">
+      <label className="flex items-center gap-2 text-sm">
+        <span className="w-[88px] shrink-0 text-[14px] font-semibold whitespace-nowrap text-[#6B6B6B]">
           {ja.contextDivisionLabel}
           {/* Required marker: a small red superscript
-              asterisk, so the bar stays compact. */}
+              asterisk, so the row stays compact. */}
           <sup aria-hidden="true" className="ml-0.5 font-bold text-red-600">
             *
           </sup>
@@ -115,11 +111,11 @@ export function ContextBar({
           }}
           maxLength={MAX_DIVISION_LENGTH}
           placeholder={ja.divisionPlaceholder}
-          className="min-h-9 w-52 rounded border border-graphite px-2.5 text-[13px]"
+          className="min-h-10 min-w-0 flex-1 rounded-[12px] bg-white px-2.5 text-[14px] text-[#6B6B6B] shadow-[0_1px_3px_rgb(89_89_89/0.10),0_0_0_1px_#D0D0D0] placeholder:text-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B]"
         />
       </label>
-      <label className="flex items-center gap-2 pt-0.5 text-sm">
-        <span className="font-bold">
+      <label className="flex items-center gap-2 text-sm">
+        <span className="w-[88px] shrink-0 text-[14px] font-semibold whitespace-nowrap text-[#6B6B6B]">
           {ja.topicLabel}
           <sup aria-hidden="true" className="ml-0.5 font-bold text-red-600">
             *
@@ -134,52 +130,51 @@ export function ContextBar({
           }}
           maxLength={MAX_TOPIC_LENGTH}
           placeholder={ja.topicPlaceholder}
-          className="min-h-9 w-44 rounded border border-graphite px-2.5 text-[13px]"
+          className="min-h-10 min-w-0 flex-1 rounded-[12px] bg-white px-2.5 text-[14px] text-[#6B6B6B] shadow-[0_1px_3px_rgb(89_89_89/0.10),0_0_0_1px_#D0D0D0] placeholder:text-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B]"
         />
       </label>
       {sessionWarning ? (
-        <p role="status" className="pt-2 text-sm font-semibold text-coal">
+        <p role="status" className="text-sm font-semibold text-graphite">
           {sessionWarning}
         </p>
       ) : null}
-      <div className="ml-auto">
-        {deleteArmed ? (
-          <div className="flex items-center gap-2 text-sm">
-            <span className="font-semibold text-red-700">
-              {ja.deleteSessionConfirmMessage}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setDeleteArmed(false);
-                onDeleteSession();
-              }}
-              className="rounded bg-red-700 px-3 py-1 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-            >
-              {ja.deleteConfirmButton}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setDeleteArmed(false);
-              }}
-              className="rounded border border-mist px-3 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-            >
-              {ja.cancelButton}
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setDeleteArmed(true);
-            }}
-            className="min-h-9 rounded bg-red-700 px-3 py-1 text-[13px] font-semibold text-white"
-          >
-            {ja.deleteSessionButton}
-          </button>
-        )}
-      </div>
     </div>
+  );
+}
+
+// The delete-session control, with its two-step arm/confirm
+// exactly as it behaved in the old navbar. Tahap C2 gave it
+// the soft-destructive white-palette treatment: very light
+// red surface, red-700 text, light red ring — never a solid
+// red block.
+export function DeleteSessionButton({
+  onDeleteSession,
+}: {
+  onDeleteSession: () => void;
+}) {
+  const { askConfirm, confirmDialog } = useConfirmDialog();
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          void (async () => {
+            if (
+              await askConfirm({
+                message: ja.deleteSessionConfirmMessage,
+                confirmLabel: ja.deleteSessionButton,
+                danger: true,
+              })
+            ) {
+              onDeleteSession();
+            }
+          })();
+        }}
+        className="btn-compact min-h-10 shrink-0 rounded-sm bg-red-700 px-2 py-1 text-[14px] font-semibold whitespace-nowrap text-white shadow-[0_1px_2px_rgb(89_89_89/0.12)] hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+      >
+        {ja.deleteSessionButton}
+      </button>
+      {confirmDialog}
+    </>
   );
 }

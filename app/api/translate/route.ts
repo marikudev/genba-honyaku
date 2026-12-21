@@ -6,7 +6,6 @@ import {
 } from "@/lib/checks";
 import {
   MAX_SLIDE_BODY_LENGTH,
-  MAX_SLIDE_POINTS,
   MAX_SLIDE_POINT_LENGTH,
   MAX_SLIDE_TITLE_LENGTH,
 } from "@/lib/decks";
@@ -339,38 +338,33 @@ async function handleSessionTurn(
   // stays under the session text cap.
   let material: {
     title: string;
+    point: string;
     body: string;
-    keyPoints: string[];
   } | null = null;
   if (body.material !== undefined && body.material !== null) {
     if (!isRecord(body.material)) {
       return invalid();
     }
     const mTitle = body.material.title;
+    const mPoint = body.material.point ?? "";
     const mBody = body.material.body;
-    const mPoints = body.material.keyPoints;
     if (
       typeof mTitle !== "string" ||
       countCharacters(mTitle) > MAX_SLIDE_TITLE_LENGTH ||
       containsControlCharacter(mTitle) ||
+      typeof mPoint !== "string" ||
+      countCharacters(mPoint) > MAX_SLIDE_POINT_LENGTH ||
+      containsControlCharacter(mPoint) ||
       typeof mBody !== "string" ||
       countCharacters(mBody) > MAX_SLIDE_BODY_LENGTH ||
-      containsControlCharacter(mBody) ||
-      !Array.isArray(mPoints) ||
-      mPoints.length > MAX_SLIDE_POINTS ||
-      mPoints.some(
-        (point) =>
-          typeof point !== "string" ||
-          countCharacters(point) > MAX_SLIDE_POINT_LENGTH ||
-          containsControlCharacter(point),
-      )
+      containsControlCharacter(mBody)
     ) {
       return invalid();
     }
     material = {
       title: mTitle,
+      point: mPoint,
       body: mBody,
-      keyPoints: mPoints as string[],
     };
   }
   let image: {

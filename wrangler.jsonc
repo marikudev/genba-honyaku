@@ -3,7 +3,7 @@
   // code itself is platform-neutral; this file (and the OpenNext
   // adapter) is the whole deployment layer.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "shokuba-connect",
+  "name": "genba-honyaku",
   "main": ".open-next/worker.js",
   // Pinned deliberately. Advance this date only as its own step,
   // after the full check gate passes (see docs/PANDUAN-DEPLOY.md,

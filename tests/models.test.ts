@@ -16,12 +16,12 @@ describe("LLM model list", () => {
   it("lists the full lineup in picker order: free models, then the paid model", () => {
     expect(LLM_MODELS.map((model) => model.id)).toEqual([
       "nvidia/nemotron-3-ultra-550b-a55b:free",
-      "particle-ai/particle-1:free",
       "openai/gpt-6-luna",
+      "sakana/fugu-max",
     ]);
     expect(LLM_MODELS.map((model) => model.paid)).toEqual([
       false,
-      false,
+      true,
       true,
     ]);
     // GPT-6 Luna is the only paid model; the paid Particle-1
@@ -33,19 +33,19 @@ describe("LLM model list", () => {
   it("carries the rich picker's display metadata", () => {
     expect(LLM_MODELS.map((model) => model.provider)).toEqual([
       "nvidia",
-      "particle",
       "openai",
+      "sakana",
     ]);
     expect(LLM_MODELS.map((model) => model.displayName)).toEqual([
       "Nemotron 3 Ultra",
-      "Particle-1",
       "GPT-6 Luna",
+      "Fugu-Max",
     ]);
     // Only GPT-6 Luna wears the おすすめ badge.
     expect(LLM_MODELS.map((model) => model.recommended === true)).toEqual([
       false,
-      false,
       true,
+      false,
     ]);
     // No model overrides its provider's picker icon.
     expect(LLM_MODELS.map((model) => model.icon)).toEqual([
@@ -58,16 +58,16 @@ describe("LLM model list", () => {
   it("scopes the free models per product and shares the paid model", () => {
     expect(modelsForProduct("chourei").map((model) => model.id)).toEqual([
       "nvidia/nemotron-3-ultra-550b-a55b:free",
-      "particle-ai/particle-1:free",
       "openai/gpt-6-luna",
+      "sakana/fugu-max",
     ]);
     // Kyouiku offers the text-only Nemotron too: it translates
     // slide text without analysing images (the editor says so
     // and never sends it an image).
     expect(modelsForProduct("kyouiku").map((model) => model.id)).toEqual([
       "nvidia/nemotron-3-ultra-550b-a55b:free",
-      "particle-ai/particle-1:free",
       "openai/gpt-6-luna",
+      "sakana/fugu-max",
     ]);
   });
 
@@ -96,16 +96,6 @@ describe("LLM model list", () => {
     // Text only: it accepts no images.
     expect(ultra?.supportsImages).toBe(false);
 
-    const particleFree = getLlmModel("particle-ai/particle-1:free");
-    expect(particleFree?.paid).toBe(false);
-    // Its free path may train on the text, so the field is not
-    // sent for this model either.
-    expect(particleFree?.dataCollection).toBe("allow");
-    // No blocked languages: it covers the two languages the
-    // other free model cannot serve.
-    expect(particleFree?.unsupportedLanguages).toEqual([]);
-    expect(particleFree?.reasoningPolicy).toBe("low");
-    expect(particleFree?.supportsImages).toBe(true);
     expect(getLlmModel("openai/gpt-4o")).toBeUndefined();
   });
 
@@ -114,6 +104,15 @@ describe("LLM model list", () => {
     // text+image+file; its evaluation OCR and image-only
     // translation cases passed in full).
     expect(getLlmModel("openai/gpt-6-luna")?.supportsImages).toBe(true);
+    expect(getLlmModel("sakana/fugu-max")?.supportsImages).toBe(true);
+    // Super VL was removed 2026-12-20 and no longer resolves.
+    expect(
+      getLlmModel("nvidia/nemotron-3.5-super-vl:free"),
+    ).toBeUndefined();
+    expect(getLlmModel("sakana/fugu-max")?.dataCollection).toBe("deny");
+    expect(getLlmModel("sakana/fugu-max")?.unsupportedLanguages).toEqual(
+      [],
+    );
     // The text-only free Nemotron is the one model recorded as
     // not supporting images (asserted in the free-model test
     // above).
@@ -138,7 +137,7 @@ describe("LLM model list", () => {
   it("accepts only allowlisted ids", () => {
     expect(isLlmModelId("openai/gpt-6-luna")).toBe(true);
     expect(isLlmModelId("particle-ai/particle-1")).toBe(false);
-    expect(isLlmModelId("particle-ai/particle-1:free")).toBe(true);
+    expect(isLlmModelId("particle-ai/particle-1:free")).toBe(false);
     expect(isLlmModelId("nvidia/nemotron-3-ultra-550b-a55b:free")).toBe(
       true,
     );

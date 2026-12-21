@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { KyouikuQaPopup } from "@/components/KyouikuQaPopup";
@@ -21,8 +21,8 @@ const deck: Deck = {
     {
       id: "slide-1",
       title: "避難経路",
+      point: "階段を使う",
       body: "階段を使ってください",
-      points: ["走らない"],
       image: null,
       results: {},
       translatedSource: null,
@@ -112,11 +112,11 @@ describe("KyouikuQaPopup", () => {
     fireEvent.click(picker);
     // The Kyouiku lineup, including the text-only Nemotron.
     expect(
-      screen.queryByRole("option", { name: /nemotron/i }),
+      screen.queryByRole("option", { name: /Nemotron 3 Ultra/i }),
     ).not.toBeNull();
     fireEvent.click(
       screen.getByRole("option", {
-        name: /particle-ai\/particle-1:free/,
+        name: /nvidia\/nemotron-3-ultra-550b-a55b:free/,
       }),
     );
     fireEvent.click(
@@ -142,12 +142,21 @@ describe("KyouikuQaPopup", () => {
     expect(body.topic).toBe("避難訓練");
     expect(body.material).toEqual({
       title: "避難経路",
+      point: "階段を使う",
       body: "階段を使ってください",
-      keyPoints: ["走らない"],
     });
 
+    // Live: the header button is セッションを終了, not 閉じる.
     fireEvent.click(
-      screen.getByRole("button", { name: ja.kyouikuQaCloseButton }),
+      screen.getByRole("button", { name: ja.kyouikuQaEndButton }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: ja.kyouikuQaEndButton,
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: ja.kyouikuQaCloseButton }),
     );
     expect(onClose).toHaveBeenCalledTimes(1);
   });

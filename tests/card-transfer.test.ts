@@ -31,7 +31,12 @@ describe("card transfer (CHO-14)", () => {
       setWith(sampleCard),
       new Date("2026-11-27T00:00:00.000Z"),
     );
-    const envelope = JSON.parse(json) as { kind: string; version: number };
+    const envelope = JSON.parse(json) as {
+      app: string;
+      kind: string;
+      version: number;
+    };
+    expect(envelope.app).toBe("genba-honyaku");
     expect(envelope.kind).toBe("chourei-cards");
     expect(envelope.version).toBe(1);
 
@@ -42,6 +47,7 @@ describe("card transfer (CHO-14)", () => {
       expect(result.cards[0]).toEqual(sampleCard);
     }
   });
+
 
   it("imports a legacy fixed-slot export: nulls drop out, cards keep order and gain ids", () => {
     const legacyCard = {

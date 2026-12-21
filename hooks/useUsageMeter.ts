@@ -123,7 +123,20 @@ export function useUsageMeter(
   sessionActive: boolean,
   onUnauthorized: () => void,
 ) {
-  const [usage, setUsage] = useState<UsageInfo | null>(null);
+  const [usage, setUsage] = useState<UsageInfo | null>(() => {
+    // Cross-workspace cache (Malik 2026-12-20): switching
+    // workspaces remounts the meter; reuse a fresh reading
+    // instead of refetching. refreshUsage after a translation
+    // always fetches and rewrites the cache.
+    try {
+      const raw = window.sessionStorage.getItem("usage-cache");
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { at: number; info: UsageInfo };
+      return Date.now() - parsed.at < 60_000 ? parsed.info : null;
+    } catch {
+      return null;
+    }
+  });
 
   // The page's session-expire handler changes identity between
   // renders; the latest-ref pattern lets this hook always call
@@ -147,6 +160,16 @@ export function useUsageMeter(
       return;
     }
     setUsage(info);
+    try {
+      if (info) {
+        window.sessionStorage.setItem(
+          "usage-cache",
+          JSON.stringify({ at: Date.now(), info }),
+        );
+      }
+    } catch {
+      // Cache is best-effort.
+    }
   }, []);
 
   // Load the meter when the gate opens (a session becomes
@@ -163,7 +186,7 @@ export function useUsageMeter(
       return;
     }
     let cancelled = false;
-    void refreshUsage(() => cancelled);
+    if (!usage) void refreshUsage(() => cancelled);
     return () => {
       cancelled = true;
     };

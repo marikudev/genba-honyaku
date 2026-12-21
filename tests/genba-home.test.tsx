@@ -1,15 +1,18 @@
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import ShokubaHomePage from "@/app/page";
+import GenbaHomePage from "@/app/page";
 import { storeAck } from "@/lib/cards";
 import { ja } from "@/lib/i18n/ja";
 
-// The Shokuba Connect home: one shared gate for both products.
+// The Genba Honyaku home: one shared gate for both products.
 // With a consent record in this tab the gate is already passed
 // and the home offers the product choice; without one, the gate
 // (with its landing) is what renders.
-describe("ShokubaHomePage — product choice after the shared gate", () => {
+describe("GenbaHomePage — product choice after the shared gate", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     window.sessionStorage.clear();
@@ -20,18 +23,13 @@ describe("ShokubaHomePage — product choice after the shared gate", () => {
     storeAck(window.sessionStorage, {
       acknowledgedAt: "2025-06-01T00:00:00.000Z",
     });
-    render(<ShokubaHomePage />);
+    render(<GenbaHomePage />);
 
     expect(
-      await screen.findByRole("heading", { name: ja.shokubaTitle }),
+      await screen.findByRole("heading", { name: ja.genbaTitle }),
     ).toBeInTheDocument();
-    expect(screen.getByText(ja.productHomeLead)).toBeInTheDocument();
-
-    const openLinks = screen.getAllByRole("link", { name: ja.openButton });
-    expect(openLinks).toHaveLength(3);
-    expect(openLinks[0]).toHaveAttribute("href", "/chourei");
-    expect(openLinks[1]).toHaveAttribute("href", "/kyouiku");
-    expect(openLinks[2]).toHaveAttribute("href", "/mendan");
+    // No hub: the landing entries are the chooser.
+    expect(screen.getByText(ja.genbaLead)).toBeInTheDocument();
     expect(screen.getByText(ja.choureiTagline)).toBeInTheDocument();
 
     expect(screen.getByText(ja.mendanName)).toBeInTheDocument();
@@ -53,11 +51,11 @@ describe("ShokubaHomePage — product choice after the shared gate", () => {
       "fetch",
       vi.fn(async () => new Response(null, { status: 401 })),
     );
-    render(<ShokubaHomePage />);
+    render(<GenbaHomePage />);
     // The landing's start button is the gate flow's first step.
     expect(
       await screen.findByRole("button", { name: ja.homeStartButton }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(ja.productHomeLead)).toBeNull();
+    
   });
 });

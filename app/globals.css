@@ -5,7 +5,7 @@
   --foreground: #3f3f3f;
 }
 
-/* Shokuba palette: white and light grays only — no black
+/* Genba palette: white and light grays only — no black
    anywhere. The darkest tone is a dark gray that carries
    the main text and the primary actions (contrast 10.5:1 on
    white, so screens stay easy to read at a distance), and
@@ -23,6 +23,49 @@
   --color-ash: #9a9a9a;
   --color-mist: #c4c4c4;
   --color-paper: #f3f3f3;
+  /* Semantic tokens: the same palette under names that say
+     what a colour is FOR (the shadcn naming layer, adopted
+     as names only — no library). Components in later stages
+     will ask for "the card surface" or "the destructive
+     tone" instead of re-picking a gray per screen, so one
+     palette change would flow everywhere at once.
+     background and foreground are not repeated here: they
+     already exist as semantic tokens, mapped from :root in
+     the @theme inline block below.
+     Two deliberate non-moves, so this stage changes no
+     rendering at all: the secondary token names paper, but
+     the .btn-secondary class below keeps its current white
+     face and ink border; and the destructive token names
+     red-700 (contrast 6.47:1 on white, the tone error text
+     already uses), while .btn-danger keeps its current
+     red-600 until that one visible change is approved on
+     its own screenshots. Ash stays palette-only — at
+     2.81:1 it must never become a text token. */
+  --color-card: #ffffff;
+  --color-card-foreground: #6b6b6b;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #6b6b6b;
+  --color-primary: #ececec;
+  --color-primary-foreground: #6b6b6b;
+  --color-secondary: #f6f6f6;
+  --color-secondary-foreground: #6b6b6b;
+  --color-muted: #f6f6f6;
+  --color-muted-foreground: #6b6b6b;
+  --color-accent: #ececec;
+  --color-accent-foreground: #6b6b6b;
+  --color-border: #e1e1e1;
+  /* The field border as .field draws it today: ink at 60%.
+     Naming mist here instead would quietly wash every
+     field border out, so the token records the behaviour
+     that actually runs. */
+  --color-input: #d0d0d0;
+  --color-ring: #6b6b6b;
+  --color-destructive: #b91c1c;
+  --color-destructive-foreground: #b91c1c;
+  /* Not a shadcn name: the green already carries one
+     meaning in this app (the usage amount), so it is kept
+     as a meaning token rather than decoration. */
+  --color-success: #15803d;
   /* Corner radii, two steps rounder than the framework
      defaults at every size: the whole app shares this scale,
      so every box, button, field and card softens together
@@ -40,14 +83,27 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /* Latin glyphs come from Geist; Japanese glyphs fall
-     through to the platform's Japanese enterprise stack, in
-     the order Japanese business software conventionally uses.
+  /* Google Translate style: Google Sans first, Roboto for
+     glyphs Google Sans lacks (Vietnamese), then Japanese
+     glyphs fall through to the platform's Japanese stack.
      One stack for the whole app, so screens never mix faces. */
   --font-sans:
-    var(--font-geist-sans), "Hiragino Kaku Gothic ProN", "Hiragino Sans",
-    "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", Meiryo, sans-serif;
-  --font-mono: var(--font-geist-mono);
+    var(--font-google-sans), var(--font-roboto), var(--font-noto-jp),
+    "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI",
+    "Yu Gothic", Meiryo, sans-serif;
+  /* Win-win type scale (Malik 2026-12-17): UI text 15px,
+     small notes never below 13px, headings/logo 20px.
+     Redefining the Tailwind text tokens lifts every screen
+     at once without touching layout or positions. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.15rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.35rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.55rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.6rem;
+  --font-mono: var(--font-roboto-mono);
 }
 
 /* The design system is light-only (the light palette on
@@ -58,6 +114,10 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  /* Win-win scale: UI text sits at weight 500 so the gray
+     #6B6B6B stays readable without darkening the palette. */
+  font-size: 0.9375rem;
+  font-weight: 500;
   /* Japanese body text reads best with airier leading than
      the Latin default. */
   line-height: 1.6;
@@ -69,7 +129,50 @@ body {
    layer, so a component's own utilities can still override it, and
    disabled buttons are excluded (several set
    disabled:cursor-not-allowed themselves). */
+/* Pill-shaped action buttons (Malik 2026-12-17): every
+   action button is fully rounded with ~18px horizontal
+   padding. Unlayered on purpose so it wins over Tailwind
+   rounded and px utilities. Exceptions keep the normal
+   radius: list rows (card/deck/slide), choice dropdowns
+   (model combobox, language menu), menu items/options,
+   and anything marked .btn-keep-shape. .btn-compact keeps
+   pill shape with tighter padding where the sidebar
+   bottom row must stay on one line. */
+button,
+a.btn-primary {
+  border-radius: 9999px;
+  padding-inline: 1.125rem;
+}
+button[data-card-button],
+button[data-slide-button],
+button[role="combobox"],
+button[role="menuitem"],
+button[role="option"],
+button.btn-keep-shape {
+  border-radius: var(--radius-sm);
+  padding-inline: revert;
+}
+button.btn-compact,
+button.text-xs {
+  padding-inline: 0.5rem;
+}
+button.w-10,
+button.w-9 {
+  padding-inline: 0;
+}
+
 @layer base {
+  /* Buttons carry weight 600; primary (semibold) buttons and
+     headings take the 686 accent weight. Labels keep their
+     own font-semibold at 600. */
+  button {
+    font-weight: 600;
+  }
+  button.font-semibold,
+  h1,
+  h2 {
+    font-weight: 686;
+  }
   button:not(:disabled) {
     cursor: pointer;
   }
@@ -102,25 +205,31 @@ body {
    instead of re-deriving paddings per screen. */
 @layer components {
   .btn-primary {
-    @apply inline-flex min-h-9 items-center justify-center gap-2 rounded bg-ink px-4 text-[13px] font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-[#ECECEC] px-[18px] text-sm font-[686] text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.08),0_0_0_1px_#E1E1E1] transition hover:shadow-[0_2px_6px_rgb(89_89_89/0.14),0_0_0_1px_#D0D0D0] disabled:cursor-not-allowed disabled:opacity-40;
   }
   .btn-secondary {
-    @apply inline-flex min-h-9 items-center justify-center gap-2 rounded border border-ink bg-white px-3 text-[13px] font-semibold text-ink transition disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-white px-[18px] text-sm font-semibold text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_1px_#D0D0D0] transition hover:bg-[#F6F6F6] disabled:cursor-not-allowed disabled:opacity-40;
   }
   .btn-danger {
-    @apply inline-flex min-h-9 items-center justify-center gap-2 rounded bg-red-600 px-3 text-[13px] font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-red-50 px-[18px] text-sm font-[686] text-red-700 shadow-[0_0_0_1px_#FECACA] transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-primary:focus-visible,
+  .btn-secondary:focus-visible,
+  .btn-danger:focus-visible {
+    outline: 2px solid #6b6b6b;
+    outline-offset: 2px;
   }
   .field {
-    @apply min-h-9 w-full rounded border border-ink/60 bg-white px-2.5 text-sm text-ink placeholder:text-graphite disabled:cursor-not-allowed disabled:opacity-40;
+    @apply min-h-10 w-full rounded-[12px] bg-white px-2.5 text-sm text-[#6B6B6B] shadow-[0_1px_3px_rgb(89_89_89/0.10),0_0_0_1px_#D0D0D0] placeholder:text-graphite disabled:cursor-not-allowed disabled:opacity-40;
   }
 }
 
-/* M4 output panels. Burmese text uses Noto Sans Myanmar (PRD section
-   6); every other panel inherits Geist, whose vietnamese subset covers
-   Vietnamese diacritics. */
+/* Output panels. Burmese text uses Noto Sans Myanmar; every
+   other panel inherits the Google Sans stack, whose Roboto
+   fallback covers Vietnamese diacritics. */
 .font-output-my {
   font-family:
-    var(--font-noto-myanmar), var(--font-geist-sans), sans-serif;
+    var(--font-noto-myanmar), var(--font-google-sans), var(--font-roboto), sans-serif;
 }
 
 /* In fullscreen the panel container becomes the whole screen:
@@ -142,7 +251,9 @@ input::-ms-clear {
 
 .output-panel:fullscreen {
   background: #ffffff;
-  color: #3f3f3f;
+  /* White-palette text (Tahap C3): #6B6B6B on white is
+     5.33:1, and fullscreen text is clamp-large. */
+  color: #6b6b6b;
   overflow: auto;
   padding: 2rem;
 }

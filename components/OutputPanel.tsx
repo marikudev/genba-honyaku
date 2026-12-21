@@ -12,7 +12,10 @@ import type { PanelLangSelection } from "@/lib/cards";
 import { ja } from "@/lib/i18n/ja";
 import { LANGUAGES, type LanguageCode } from "@/lib/languages";
 
-// One output panel. The language dropdown starts on
+// One output panel. Tahap C3 gave it the white-palette
+// treatment: #ECECEC header band, white controls with
+// #ECECEC rings and soft shadows, white body, #6B6B6B
+// text — positions and behaviour unchanged. The language dropdown starts on
 // 言語を選択 (no language chosen, ) and lists the seven
 // languages by their Japanese UI names; languages used by other
 // visible panels are disabled so visible panels never duplicate.
@@ -135,9 +138,9 @@ export function OutputPanel({
           "--panel-text-size": `${FONT_SIZE_STEPS_REM[fontStep]}rem`,
         } as CSSProperties
       }
-      className="output-panel flex min-h-[240px] min-w-0 flex-1 flex-col gap-2 rounded-2xl border border-mist bg-white shadow-sm p-3 lg:min-h-0"
+      className="output-panel flex min-h-[240px] min-w-0 flex-1 flex-col gap-2 rounded-2xl bg-white p-3 shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_1px_#ECECEC] lg:min-h-0"
     >
-      <div className="-mx-3 -mt-3 flex flex-wrap items-center gap-2 rounded-t-2xl bg-mist px-3 py-2.5 text-ink">
+      <div className="-mx-3 -mt-3 flex flex-wrap items-center gap-2 rounded-t-2xl bg-[#ECECEC] px-3 py-2.5 text-[#6B6B6B]">
         <label htmlFor={selectId} className="sr-only">
           {languageInfo?.uiNameJa ?? ja.panelLangSelectPrompt}
         </label>
@@ -147,7 +150,7 @@ export function OutputPanel({
           onChange={(event) => {
             onLanguageChange(event.target.value as PanelLangSelection);
           }}
-          className="min-h-8 rounded border border-ink/60 bg-white px-2.5 py-1 text-sm text-ink"
+          className="min-h-10 rounded-[12px] bg-white px-2.5 py-1 text-sm text-[#6B6B6B] shadow-[0_1px_3px_rgb(89_89_89/0.10),0_0_0_1px_#D0D0D0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B]"
         >
           <option value="">{ja.panelLangSelectPrompt}</option>
           {LANGUAGES.map((item) => (
@@ -183,7 +186,7 @@ export function OutputPanel({
                 onClick={() => {
                   setFontStep((step) => Math.max(0, step - 1));
                 }}
-                className="min-h-8 rounded border border-ink/40 px-2.5 py-1 text-xs font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-8 rounded-sm bg-white px-2.5 py-1 text-xs font-semibold text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_1px_#ECECEC] hover:bg-[#F6F6F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 A−
               </button>
@@ -196,20 +199,20 @@ export function OutputPanel({
                     Math.min(FONT_SIZE_STEPS_REM.length - 1, step + 1),
                   );
                 }}
-                className="min-h-8 rounded border border-ink/40 px-2.5 py-1 text-xs font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-8 rounded-sm bg-white px-2.5 py-1 text-xs font-semibold text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_1px_#ECECEC] hover:bg-[#F6F6F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 A+
               </button>
             </>
           ) : null}
           {entry?.ok && language !== "" ? (
-            <SpeakButton code={language} text={entry.text} />
+            <SpeakButton code={language} text={entry.text} variant="panel" />
           ) : null}
           {fullscreenEnabled ? (
             <button
               type="button"
               onClick={handleFullscreen}
-              className="rounded border border-ink/40 px-3 py-1 text-xs font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              className={`min-h-8 rounded-sm px-3 py-1 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B] disabled:cursor-not-allowed disabled:opacity-40 ${isFullscreen ? "bg-red-50 text-red-700 shadow-[0_0_0_1px_#FECACA] hover:bg-red-100" : "bg-white text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_1px_#ECECEC] hover:bg-[#F6F6F6]"}`}
             >
               {isFullscreen ? ja.closeButton : ja.fullscreenButton}
             </button>
@@ -239,7 +242,7 @@ export function OutputPanel({
             <p
               lang={language}
               aria-live="polite"
-              className={`output-text leading-relaxed whitespace-pre-wrap ${
+              className={`output-text leading-relaxed whitespace-pre-wrap text-[#6B6B6B] ${
                 language === "my" ? "font-output-my" : ""
               }`}
             >
@@ -262,7 +265,7 @@ export function OutputPanel({
             ) : null}
           </div>
         ) : languageUnsupported ? (
-          <p className="text-sm font-semibold text-coal">
+          <p className="text-sm font-semibold text-graphite">
             ⚠ {unsupportedNotice}
           </p>
         ) : entry ? (
@@ -276,13 +279,13 @@ export function OutputPanel({
               onClick={() => {
                 onTranslateLanguage(language);
               }}
-              className="rounded bg-ink px-3 py-1 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-10 items-center justify-center rounded-sm bg-[#ECECEC] px-3 py-1 text-xs font-semibold text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.08),0_0_0_1px_#E1E1E1] transition hover:shadow-[0_2px_6px_rgb(89_89_89/0.14),0_0_0_1px_#D0D0D0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B] disabled:cursor-not-allowed disabled:opacity-40"
             >
               {ja.retryButton}
             </button>
           </div>
         ) : (
-          <div className="flex flex-col items-start gap-2">
+          <div className="flex flex-col items-start gap-2 pl-1">
             <p className="text-sm text-graphite">
               {ja.untranslatedLabel}
             </p>
@@ -292,7 +295,7 @@ export function OutputPanel({
               onClick={() => {
                 onTranslateLanguage(language);
               }}
-              className="rounded bg-ink px-3 py-1 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-10 items-center justify-center rounded-sm bg-[#ECECEC] px-3 py-1 text-xs font-semibold text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.08),0_0_0_1px_#E1E1E1] transition hover:shadow-[0_2px_6px_rgb(89_89_89/0.14),0_0_0_1px_#D0D0D0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B] disabled:cursor-not-allowed disabled:opacity-40"
             >
               {ja.translateButton}
             </button>

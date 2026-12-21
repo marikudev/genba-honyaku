@@ -172,12 +172,26 @@ export function useGateSession() {
         )
       : null;
 
+  // Persist-only variant for the root page: writes ack/session
+  // start to storage WITHOUT flipping render state, so the
+  // landing never flashes while navigation to the workspace
+  // completes (Malik 2026-12-20). Destination reads storage.
+  const persistVerified = (freshKey: boolean) => {
+    storeAck(window.sessionStorage, {
+      acknowledgedAt: new Date().toISOString(),
+    });
+    if (freshKey) {
+      storeSessionStart(window.localStorage, Date.now());
+    }
+  };
+
   return {
     ack,
     gateError,
     ready,
     sessionWarning,
     handleVerified,
+    persistVerified,
     expire,
     clear,
   };

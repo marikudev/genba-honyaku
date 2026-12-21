@@ -15,7 +15,7 @@ expect(prompt).toContain("You are a translation engine");
 expect(prompt).toContain('Glossary (mandatory):\n(none)');
 //...with the slide structure note and the per-part
 // output contract in place of the flat one.
-expect(prompt).toContain('"points":["..."]');
+expect(prompt).toContain('{"title":"...","point":"...","body":"..."}');
 expect(prompt).not.toContain('{"translations":{"<code>":"..."}');
 // No image, no image instruction.
 expect(prompt).not.toContain(SLIDE_IMAGE_INSTRUCTION);
@@ -40,14 +40,15 @@ const message = buildSlideUserMessage({
 theme: "避難訓練",
 division: "総務課",
 title: "避難<訓練>",
+point: "正門前に集合",
 body: "明日行います。",
-points: ["正門前に集合"],
 langs: ["en", "id"],
 });
 expect(message).toContain("<theme>避難訓練</theme>");
 expect(message).toContain("<division>総務課</division>");
 // Angle brackets in user fields are defused to fullwidth.
 expect(message).toContain("<title>避難＜訓練＞</title>");
+expect(message).toContain("<body>明日行います。</body>");
 expect(message).toContain("<point>正門前に集合</point>");
 expect(message).toContain("en=American English");
 });

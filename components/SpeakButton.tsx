@@ -24,9 +24,15 @@ const NO_VOICES: SpeechSynthesisVoice[] = [];
 export function SpeakButton({
   code,
   text,
+  variant = "default",
 }: {
   code: SpeechCode;
   text: string;
+  // Tahap C3: the Chourei result-panel variant is white
+  // palette (white surface, #ECECEC ring, #6B6B6B text).
+  // The default keeps the existing look for Kyouiku and
+  // the session screens.
+  variant?: "default" | "panel";
 }) {
   const voices = useSyncExternalStore(
     subscribeVoices,
@@ -65,7 +71,11 @@ export function SpeakButton({
           speakText(code, text, voices);
         }
       }}
-      className="rounded border border-ink/40 px-3 py-1 text-xs font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      className={
+        variant === "panel"
+          ? "min-h-8 rounded-sm bg-white px-3 py-1 text-xs font-semibold text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_1px_#ECECEC] hover:bg-[#F6F6F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B]"
+          : "rounded border border-ink/40 px-3 py-1 text-xs font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      }
     >
       {isSpeaking ? `⏹ ${ja.speakStopButton}` : `🔊 ${ja.speakButton}`}
     </button>

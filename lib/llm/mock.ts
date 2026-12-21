@@ -44,7 +44,7 @@ export class MockLlmClient implements LlmClient {
   async translateSlide(
     request: LlmSlideRequest,
   ): Promise<LlmSlideResult> {
-    const combined = [request.title, request.body, ...request.points].join(
+    const combined = [request.title, request.point, request.body].join(
       "\n",
     );
     if (combined.includes("#timeout")) {
@@ -60,8 +60,9 @@ export class MockLlmClient implements LlmClient {
     for (const code of request.langs) {
       translations[code] = {
         title: `[MOCK ${code}] ${request.title}`,
+        point:
+          request.point === "" ? "" : `[MOCK ${code}] ${request.point}`,
         body: `[MOCK ${code}] ${request.body}`,
-        points: request.points.map((point) => `[MOCK ${code}] ${point}`),
       };
     }
     return { translations, uncertain: [], parseFailed: false };

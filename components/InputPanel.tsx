@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ja } from "@/lib/i18n/ja";
 import { browserSpeechRecognition } from "@/lib/speech-recognition";
-import { MAX_TEXT_LENGTH, validateSourceText } from "@/lib/validate";
+import { validateSourceText } from "@/lib/validate";
 
 // Japanese source input, at most 300 characters counted per code
 // point, never truncated automatically. The input is a chat-style
@@ -138,12 +138,12 @@ export function InputPanel({
 
   return (
     <section className="flex flex-col gap-1.5">
-      {/* The composer box: rounded, one border around text and
-          actions together; the border darkens while the box has
-          focus, like a chat input. The field's name lives on
+      {/* The composer box: rounded, one soft ring around text
+          and actions together; the ring deepens to #6B6B6B
+          while the box has focus, like a chat input. The field's name lives on
           the text area itself (aria-label) — no visible label
           row above the box. */}
-      <div className="rounded-3xl border border-graphite bg-white shadow-sm transition-colors focus-within:border-ink">
+      <div className="rounded-3xl bg-white shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_1px_#E1E1E1] transition-shadow focus-within:shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_2px_#6B6B6B]">
         <textarea
           ref={textareaRef}
           id="source-text"
@@ -154,7 +154,7 @@ export function InputPanel({
           }}
           rows={3}
           placeholder={ja.inputPlaceholder}
-          className="max-h-[220px] w-full resize-none bg-transparent px-3.5 pt-2.5 text-[15px] leading-relaxed outline-none"
+          className="max-h-[220px] w-full resize-none bg-transparent px-3.5 pt-2.5 text-[15px] leading-relaxed text-[#6B6B6B] outline-none placeholder:text-graphite"
         />
         <div className="flex items-center gap-2 px-2 pb-2">
           {voiceSupported ? (
@@ -166,8 +166,8 @@ export function InputPanel({
               title={ja.voiceInputLabel}
               className={
                 listening
-                  ? "flex h-9 w-9 items-center justify-center rounded-full bg-ink text-white"
-                  : "flex h-9 w-9 items-center justify-center rounded-full border border-graphite text-ink hover:bg-paper"
+                  ? "flex h-10 w-10 items-center justify-center rounded-full bg-[#ECECEC] text-[#6B6B6B] shadow-[0_0_0_1px_#E1E1E1]"
+                  : "flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_1px_#ECECEC] hover:bg-[#F6F6F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B]"
               }
             >
               {/* Microphone glyph. */}
@@ -194,16 +194,11 @@ export function InputPanel({
             </span>
           ) : null}
           <span className="ml-auto flex items-center gap-2">
-            {/* The character counter rides inside the box, at
-                the left of the translate button. */}
-            <span className="text-xs whitespace-nowrap text-graphite">
-              {validation.charCount} / {MAX_TEXT_LENGTH} {ja.charUnit}
-            </span>
             {translating && onCancel ? (
               <button
                 type="button"
                 onClick={onCancel}
-                className="btn-secondary rounded-full"
+                className="inline-flex min-h-10 items-center justify-center rounded-full bg-white px-3 text-sm font-semibold text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_1px_#ECECEC] hover:bg-[#F6F6F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B]"
               >
                 {ja.cancelButton}
               </button>
@@ -212,7 +207,7 @@ export function InputPanel({
               type="button"
               disabled={!validation.isValid || translating || translateDisabled}
               onClick={onTranslate}
-              className="btn-primary rounded-full px-5"
+              className="inline-flex min-h-10 items-center justify-center rounded-full bg-[#ECECEC] px-5 text-sm font-semibold text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.08),0_0_0_1px_#E1E1E1] transition hover:shadow-[0_2px_6px_rgb(89_89_89/0.14),0_0_0_1px_#D0D0D0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B] disabled:cursor-not-allowed disabled:opacity-40"
             >
               {translating
                 ? ja.translatingLabel

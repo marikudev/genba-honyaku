@@ -550,6 +550,11 @@ export function sessionRemainingMs(
 
 // delete every key owned by this app, and nothing else.
 export function clearAllChoureiData(storage: Storage): void {
+  try {
+    storage.removeItem("custom-model");
+  } catch {
+    // best-effort
+  }
   const keys: string[] = [];
   for (let index = 0; index < storage.length; index += 1) {
     const key = storage.key(index);

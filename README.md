@@ -1,16 +1,16 @@
-# 職場コネクト — Shokuba Connect
+# Genba 翻訳 — Genba Honyaku
 
 [日本語](#日本語) | [English](#english)
 
 ## 日本語
 
-職場コネクトは、日本人スタッフと外国人スタッフのあいだの言葉の壁を下げるための、3つのサービスを持つウェブアプリです。
+Genba 翻訳は、日本人スタッフと外国人スタッフのあいだの言葉の壁を下げるための、3つのワークスペース（朝礼 Workspace、教育 Workspace、面談 Workspace）を持つウェブアプリです。
 
-- **朝礼** — 朝礼の連絡や作業指示を日本語で用意し、現場で実際に使われている言語へ翻訳します。インドネシア語、ミャンマー語（ビルマ語）、ブラジルポルトガル語、アメリカ英語、ベトナム語、タガログ語、中国語（簡体字）の7言語です。
-- **面談** — 1対1の面談（評価面談、個人的な相談、定着のための対話）のための、音声中心の通訳コンパニオンです。
-- **教育** — 避難訓練・火災訓練などの教材をスライド形式で提示します。各スライドの文章を7言語に翻訳し、スライドの画像の内容に合わせて訳します。教材の途中や終了後には、スライドの上に通訳ポップアップを開いて質問できます。
+- **朝礼 Workspace** — 朝礼の連絡や作業指示を日本語で用意し、現場で実際に使われている言語へ翻訳します。インドネシア語、ミャンマー語（ビルマ語）、ブラジルポルトガル語、アメリカ英語、ベトナム語、タガログ語、中国語（簡体字）の7言語です。
+- **教育 Workspace** — 避難訓練・火災訓練などの教材をスライド形式で提示します。各スライドの文章を7言語に翻訳し、スライドの画像の内容に合わせて訳します。教材の途中や終了後には、スライドの上に通訳ポップアップを開いて質問できます。
+- **面談 Workspace** — 1対1の面談（評価面談、個人的な相談、定着のための対話）のための、音声中心の通訳コンパニオンです。
 
-3つのサービスは入口とAPIキーを共有します。各オペレーターが自分の OpenRouter APIキーを使う方式（BYOK）です。アカウントもデータベースもなく、サーバーには何も保存されません。作業データはオペレーターのブラウザの中にだけ残ります。
+3つのワークスペースは入口とAPIキーを共有します。各オペレーターが自分の OpenRouter APIキーを使う方式（BYOK）です。アカウントもデータベースもなく、サーバーには何も保存されません。作業データはオペレーターのブラウザの中にだけ残ります。
 
 仕様の正本は [docs/PRD.md](docs/PRD.md) です（プロジェクト完了までインドネシア語で管理します）。
 
@@ -48,31 +48,34 @@
 | 区分 | モデル | 備考 |
 |---|---|---|
 | 無料 | Nemotron 3 Ultra 550B（`nvidia/nemotron-3-ultra-550b-a55b:free`） | データ収集の拒否を送れません（エンドポイントが拒否します）。有効なあいだはアプリに警告が表示されます。ミャンマー語とタガログ語はこのモデルでは使えません。推論は無効にして送られます。 |
-| 無料 | Particle-1（`particle-ai/particle-1:free`） | 無料の経路では文章が学習に使われる場合があります。有効なあいだは同じ警告が表示されます。使えない言語はありません。推論は低努力に制限されます。画像を受け付けます。 |
 | 有料 | GPT-6 Luna（`openai/gpt-6-luna`） | すべてのリクエストに `provider.data_collection: "deny"` を送ります。 |
+| 有料 | Fugu-Max（`sakana/fugu-max`） | 画像入力を受け付けます。すべてのリクエストに `provider.data_collection: "deny"` を送ります。 |
+| カスタム | カスタムモデル（利用者がモデルIDを入力） | セッション中のみ保持。画像対応とミャンマー語・タガログ語は利用者の宣言で開けます。データポリシーと料金は選んだモデルに従います。 |
 
 **面談** — 朝礼と同じ顔ぶれです。セッションの言語を使えないモデル（ミャンマー語・タガログ語における Nemotron Ultra）は、その言語のセッションでは選べません。
 
 | 区分 | モデル | 備考 |
 |---|---|---|
 | 無料 | Nemotron 3 Ultra 550B（`nvidia/nemotron-3-ultra-550b-a55b:free`） | 朝礼と同じです。 |
-| 無料 | Particle-1（`particle-ai/particle-1:free`） | 朝礼と同じです。 |
 | 有料 | GPT-6 Luna（`openai/gpt-6-luna`） | 朝礼と同じです。 |
+| 有料 | Fugu-Max（`sakana/fugu-max`） | 画像入力を受け付けます。すべてのリクエストに `provider.data_collection: "deny"` を送ります。 |
+| カスタム | カスタムモデル（利用者がモデルIDを入力） | セッション中のみ保持。画像対応とミャンマー語・タガログ語は利用者の宣言で開けます。データポリシーと料金は選んだモデルに従います。 |
 
 **教育**
 
 | 区分 | モデル | 備考 |
 |---|---|---|
 | 無料 | Nemotron 3 Ultra 550B（`nvidia/nemotron-3-ultra-550b-a55b:free`） | 画像を解析しません。文章のみを翻訳します（スライドに画像がある場合は、テキストのみの翻訳になります）。ミャンマー語とタガログ語はこのモデルでは使えません。 |
-| 無料 | Particle-1（`particle-ai/particle-1:free`） | 画像に対応しているため、無料モードでもスライド翻訳に画像の文脈が保たれます。無料の経路では文章と画像が学習に使われる場合があり、アプリの無料モデル警告はその両方を対象とします。 |
 | 有料 | GPT-6 Luna（`openai/gpt-6-luna`） | 朝礼と同じです。画像入力を受け付けます。 |
+| 有料 | Fugu-Max（`sakana/fugu-max`） | 画像入力を受け付けます。すべてのリクエストに `provider.data_collection: "deny"` を送ります。 |
+| カスタム | カスタムモデル（利用者がモデルIDを入力） | セッション中のみ保持。画像対応とミャンマー語・タガログ語は利用者の宣言で開けます。データポリシーと料金は選んだモデルに従います。 |
 
 有料モデルは、確認できる残り（キーの残枠など）が **$1** を超えているあいだだけ使えます。$1 に達すると、アプリはチャージするか無料モデルへの切り替えを求めます。
 
 ### プライバシーとコストの考え方
 
 - オペレーターのキーは一度だけ確認され、その後は本人のブラウザ内の httpOnly クッキーにだけ保持されます（セッションは24時間）。サーバーがキーを保存・記録・返却することはありません。
-- カードと下書きはブラウザのローカルストレージに、教育のデッキは IndexedDB に保存されます。「セッションを削除」ボタンを押すと、キー・カード・入力内容・教材デッキがそのブラウザから消去されます。共有パソコンではこのボタンを使ってください。セッションの会話記録は一切保存されません。
+- カードと下書きはブラウザのローカルストレージに、教育のデッキは IndexedDB に保存されます。「利用終了・端末データ消去」ボタンを押すと、キー・カード・入力内容・教材デッキがそのブラウザから消去されます。共有パソコンではこのボタンを使ってください。セッションの会話記録は一切保存されません。
 - 利用状況はアプリ内解析なしで測ります。ホスティングのダッシュボードに表示される関数の実行回数を近似値として読みます（`/api/verify` ≒ 開始されたセッション数、`/api/translate` と `/api/translate-slide` ≒ 実行された翻訳の回数。`/api/usage` は使用量メーターが呼ぶため数えません）。
 
 ### 用語集
@@ -112,7 +115,7 @@ npm run build   # 本番ビルド
 
 ## English
 
-Shokuba Connect is one web app whose products lower the language barrier between Japanese staff and foreign workers:
+Genba Honyaku is one web app whose products lower the language barrier between Japanese staff and foreign workers:
 
 - **朝礼 (Chourei)** — prepares and translates morning-meeting (朝礼, *chōrei*) announcements and work instructions from Japanese into the languages the team actually speaks: Indonesian, Burmese (Myanmar), Brazilian Portuguese, American English, Vietnamese, Tagalog, and Simplified Chinese.
 - **面談 (Mendan)** — a voice-first interpretation companion for one-on-one meetings (performance reviews, personal consultations, retention talks).
@@ -132,7 +135,7 @@ A one-on-one session between a Japanese staff member and one worker, in one of t
 
 ### 教育 — how it works
 
-Training material is organized as decks of slides. Each slide has a title, body text, key points, and at most one image (evacuation routes, emergency-stop buttons, protective gear). The operator picks a model and 1 to 7 languages; each slide is translated in a single request, and when a slide has an image and the model accepts images, the image is sent with the text so deictic wording (「このボタン」, "this button") is resolved against what the slide shows. A slide whose source changed after translation is marked as needing re-translation; slides are never re-translated silently. Decks live only in the browser's IndexedDB and can be exported and imported as JSON files. Presentation mode shows one slide at a time, fullscreen, with the translations under the slide's text. The question-and-answer interpretation pop-up opens over the slide — from presentation mode or from the slide list — with the slide as the conversation's context; closing it returns to the same slide.
+Training material is organized as decks of slides. Each slide has a title, body text, and at most one image (evacuation routes, emergency-stop buttons, protective gear). The operator picks a model and 1 to 7 languages; each slide is translated in a single request, and when a slide has an image and the model accepts images, the image is sent with the text so deictic wording (「このボタン」, "this button") is resolved against what the slide shows. A slide whose source changed after translation is marked as needing re-translation; slides are never re-translated silently. Decks live only in the browser's IndexedDB and can be exported and imported as JSON files. Presentation mode shows one slide at a time, fullscreen, with the translations under the slide's text. The question-and-answer interpretation pop-up opens over the slide — from presentation mode or from the slide list — with the slide as the conversation's context; closing it returns to the same slide.
 
 ### Honest limitations (please read)
 
@@ -156,31 +159,34 @@ No model is a default: the picker starts unselected and the operator always choo
 | Role | Model | Notes |
 |---|---|---|
 | Free | Nemotron 3 Ultra 550B (`nvidia/nemotron-3-ultra-550b-a55b:free`) | Cannot be sent the data-collection denial (its endpoint rejects it); a warning is shown in the app while it is active. Burmese and Tagalog are blocked for this model. Reasoning is sent disabled. |
-| Free | Particle-1 (`particle-ai/particle-1:free`) | The free path may use the text for training; the same warning is shown while it is active. No blocked languages. Reasoning is capped at low effort. Accepts images. |
 | Paid | GPT-6 Luna (`openai/gpt-6-luna`) | Sends `provider.data_collection: "deny"` on every request. |
+| Paid | Fugu-Max (`sakana/fugu-max`) | Accepts image input. Sends `provider.data_collection: "deny"` on every request. |
+| Custom | Custom model (operator enters a model ID) | Kept for the session only. Vision and Burmese/Tagalog open only by operator declaration. Data policy and cost follow the chosen model. |
 
 **Mendan** — the same lineup as Chourei. A model that blocks the session's language (Nemotron Ultra, for Burmese and Tagalog) cannot be chosen for a session in that language.
 
 | Role | Model | Notes |
 |---|---|---|
 | Free | Nemotron 3 Ultra 550B (`nvidia/nemotron-3-ultra-550b-a55b:free`) | Same as Chourei. |
-| Free | Particle-1 (`particle-ai/particle-1:free`) | Same as Chourei. |
 | Paid | GPT-6 Luna (`openai/gpt-6-luna`) | Same as Chourei. |
+| Paid | Fugu-Max (`sakana/fugu-max`) | Accepts image input. Sends `provider.data_collection: "deny"` on every request. |
+| Custom | Custom model (operator enters a model ID) | Kept for the session only. Vision and Burmese/Tagalog open only by operator declaration. Data policy and cost follow the chosen model. |
 
 **Kyouiku**
 
 | Role | Model | Notes |
 |---|---|---|
 | Free | Nemotron 3 Ultra 550B (`nvidia/nemotron-3-ultra-550b-a55b:free`) | Does not analyse images: it translates text only (a slide with an image is translated text-only). Burmese and Tagalog are blocked for this model. |
-| Free | Particle-1 (`particle-ai/particle-1:free`) | Vision-capable, so free-mode slide translation keeps the image context. The free path may use text and images for training; the app's free-model warning covers both. |
 | Paid | GPT-6 Luna (`openai/gpt-6-luna`) | Same as Chourei; accepts image input. |
+| Paid | Fugu-Max (`sakana/fugu-max`) | Accepts image input. Sends `provider.data_collection: "deny"` on every request. |
+| Custom | Custom model (operator enters a model ID) | Kept for the session only. Vision and Burmese/Tagalog open only by operator declaration. Data policy and cost follow the chosen model. |
 
 Paid models are usable only while the verifiable remainder (such as the key's remaining limit) stays above **$1**: when it reaches $1, the app asks the operator to top up or switch to a free model.
 
 ### Privacy and cost model
 
 - The operator's key is checked once, then kept only in an httpOnly cookie in their own browser (24-hour session). The server never stores, logs, or returns it.
-- Cards and drafts live in the browser's local storage; Kyouiku decks live in its IndexedDB. The 「セッションを削除」 button wipes the key, the cards, the input, and the decks from that browser — use it on shared PCs. Session transcripts are never stored at all.
+- Cards and drafts live in the browser's local storage; Kyouiku decks live in its IndexedDB. The 「利用終了・端末データ消去」 button wipes the key, the cards, the input, and the decks from that browser — use it on shared PCs. Session transcripts are never stored at all.
 - Usage is measured without any in-app analytics: the hosting dashboard's function-invocation counts are read as approximations — `/api/verify` ≈ sessions started, `/api/translate` and `/api/translate-slide` ≈ translation actions run (`/api/usage` is ignored; the usage meter calls it).
 
 ### Glossary

@@ -89,7 +89,7 @@ export function useConfirmDialog(): {
   const confirmDialog =
     request === null ? null : (
       <div
-        className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/60 p-4"
+        className="fixed inset-0 z-[70] flex items-center justify-center bg-[rgb(89_89_89/0.35)] p-4"
         onClick={() => {
           settle(false);
         }}
@@ -98,7 +98,7 @@ export function useConfirmDialog(): {
           role="alertdialog"
           aria-modal="true"
           aria-describedby="confirm-dialog-message"
-          className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
+          className="w-full max-w-md rounded-2xl bg-white p-5 text-[#6B6B6B] shadow-[0_8px_24px_rgb(89_89_89/0.12),0_0_0_1px_#ECECEC]"
           onClick={(event) => {
             event.stopPropagation();
           }}

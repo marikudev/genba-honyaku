@@ -229,7 +229,8 @@ describe("POST /api/translate (mock LLM)", () => {
     const acceptedParticleFree = await POST(
       translateRequest({
         ...validBody,
-        model: "particle-ai/particle-1:free",
+        model: "nvidia/nemotron-3-ultra-550b-a55b:free",
+        langs: ["id"],
       }),
     );
     expect(acceptedParticleFree.status).toBe(200);
@@ -469,7 +470,7 @@ describe("POST /api/translate — GC-06 free-tier server gate", () => {
       translateRequest({
         ...validBody,
         langs: ["id"],
-        model: "particle-ai/particle-1:free",
+        model: "nvidia/nemotron-3-ultra-550b-a55b:free",
       }),
     );
     expect(response2.status).toBe(200);

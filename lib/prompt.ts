@@ -77,7 +77,7 @@ export function sanitizeUserField(value: string): string {
 // A slide request reuses the shared system prompt above,
 // with two changes: a structure note plus a structured
 // output contract (each language answers with the slide's
-// parts — title, body, points — so the presentation mode can
+// parts — title, point and body — so presentation can
 // render them separately, KYO-10), and, only when the slide
 // carries an image, the frozen image-use instruction block
 // below (KYO-07).
@@ -92,12 +92,12 @@ export function sanitizeUserField(value: string): string {
 // (PRD section 14, group 9) before it may ship.
 export const SLIDE_IMAGE_INSTRUCTION = "【画像の使い方】画像が添付されている場合、その画像は本文中の指示語が指す対象を特定するための文脈です。「このボタン」「このバルブ」「ここ」「このエリア」のような一般的な指示語が本文にあり、画像（画像内の表示・ラベルを含む）から対象が特定できる場合は、一般的な指示語のまま訳さず、対象の名称を用いて訳してください。画像から対象を特定できない場合は、指示語のまま訳し、その旨を uncertain に日本語で書いてください。これ以外の点では、事実を加えることは引き続き禁止です。";
 
-const SLIDE_STRUCTURE_NOTE = `The user message contains one training slide inside <input>: a <title>, a <body>, and <points> holding one <point> per key point. Translate every part separately for each target language: the translated title as "title", the translated body as "body", and the translated key points as "points", in the same order and the same count as the source points. Every rule above applies to every part.`;
+const SLIDE_STRUCTURE_NOTE = `The user message contains one training slide inside <input>: a <title>, a <point> and a <body>. Translate every part separately for each target language: the translated title as "title", the translated point as "point" and the translated body as "body". An empty part stays empty. Every rule above applies to every part.`;
 
 const SHARED_OUTPUT_JSON =
   '{"translations":{"<code>":"..."},"uncertain":["..."]}';
 const SLIDE_OUTPUT_JSON =
-  '{"translations":{"<code>":{"title":"...","body":"...","points":["..."]}},"uncertain":["..."]}';
+  '{"translations":{"<code>":{"title":"...","point":"...","body":"..."}},"uncertain":["..."]}';
 
 export function buildSlideSystemPrompt(
   glossaryLines: string[],
@@ -116,8 +116,8 @@ export interface SlideUserMessageFields {
   theme: string;
   division: string;
   title: string;
+  point: string;
   body: string;
-  points: readonly string[];
   langs: readonly LanguageCode[];
 }
 
@@ -130,14 +130,12 @@ export function buildSlideUserMessage(
   const theme = sanitizeUserField(fields.theme);
   const division = sanitizeUserField(fields.division);
   const title = sanitizeUserField(fields.title);
+  const point = sanitizeUserField(fields.point);
   const body = sanitizeUserField(fields.body);
-  const points = fields.points
-    .map((point) => `<point>${sanitizeUserField(point)}</point>`)
-    .join("");
   const parts = [
     `Target languages: ${targets}`,
     `<context><theme>${theme === "" ? "(not given)" : theme}</theme><division>${division === "" ? "(not given)" : division}</division></context>`,
-    `<input><title>${title}</title><body>${body}</body><points>${points}</points></input>`,
+    `<input><title>${title}</title><point>${point}</point><body>${body}</body></input>`,
   ];
   return parts.join("\n");
 }
@@ -172,7 +170,7 @@ function turnMaterialBlock(hasImage: boolean): string {
   const imageSentence = hasImage
     ? " An image of the slide is attached: use what it shows (signs, diagrams, objects, layout) the same way."
     : "";
-  return `Material on screen: the <material> block shows the slide the participants are looking at (its title, body, and key points). Questions and remarks may refer to it — to things it names or shows — so understand and translate those references against it, and treat its wording as session context for the speech correction above.${imageSentence}`;
+  return `Material on screen: the <material> block shows the slide the participants are looking at (its title, point and body). Questions and remarks may refer to it — to things it names or shows — so understand and translate those references against it, and treat its wording as session context for the speech correction above.${imageSentence}`;
 }
 
 // The session-turn system prompt (SES-09, SES-10, SES-14): the
@@ -209,7 +207,7 @@ export interface TurnUserMessageFields {
   targetLang: string;
   // The active slide on the Kyouiku pop-up (KYO-11); null for
   // a plain Mendan session.
-  material?: { title: string; body: string; keyPoints: string[] } | null;
+  material?: { title: string; point: string; body: string } | null;
 }
 
 function turnLanguageName(code: string): string {
@@ -241,11 +239,8 @@ export function buildTurnUserMessage(
     parts.push(`<history>${turns}</history>`);
   }
   if (fields.material) {
-    const points = fields.material.keyPoints
-      .map((point) => `<point>${sanitizeUserField(point)}</point>`)
-      .join("");
     parts.push(
-      `<material><title>${sanitizeUserField(fields.material.title)}</title><body>${sanitizeUserField(fields.material.body)}</body><key-points>${points}</key-points></material>`,
+      `<material><title>${sanitizeUserField(fields.material.title)}</title><point>${sanitizeUserField(fields.material.point)}</point><body>${sanitizeUserField(fields.material.body)}</body></material>`,
     );
   }
   parts.push(`<input>${text}</input>`);

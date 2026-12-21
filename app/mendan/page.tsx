@@ -35,6 +35,8 @@ export default function MendanPage() {
     window.localStorage.removeItem("kyouiku:v1:langs");
     window.localStorage.removeItem("mendan:v1:model");
     window.localStorage.removeItem("mendan:v1:lang");
+    window.sessionStorage.removeItem("mendan:v1:sidebar-hidden");
+    window.sessionStorage.removeItem("kyouiku:v1:sidebar-hidden");
     void clearAllDecks();
     session.clear();
     window.location.assign("/");
@@ -58,24 +60,18 @@ export default function MendanPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <SessionCore
-          showNavbar
-          navbarExtras={
-            <>
-              {session.sessionWarning ? (
-                <p className="pt-1.5 text-sm font-semibold text-red-700">
-                  {session.sessionWarning}
-                </p>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => {
-                  void handleDeleteSession();
-                }}
-                className="btn-danger"
-              >
-                {ja.deleteSessionButton}
-              </button>
-            </>
+          sidebar
+          sessionWarning={session.sessionWarning}
+          sidebarBottom={
+            <button
+              type="button"
+              onClick={() => {
+                void handleDeleteSession();
+              }}
+              className="inline-flex min-h-10 items-center justify-center rounded-sm bg-red-700 px-3 text-xs font-semibold text-white shadow-[0_1px_2px_rgb(89_89_89/0.12)] hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B]"
+            >
+              {ja.deleteSessionButton}
+            </button>
           }
           sessionActive={session.ack !== null}
           onUnauthorized={() => {
@@ -85,15 +81,15 @@ export default function MendanPage() {
           showMendanNote
           intro={
             <div className="flex flex-col gap-3">
-              <p className="leading-relaxed text-coal">{ja.mendanIntro}</p>
+              <p className="leading-relaxed text-[#6B6B6B]">{ja.mendanIntro}</p>
               <div className="grid gap-3 lg:grid-cols-3">
                 {ja.mendanPrinciples.map((principle) => (
                   <section
                     key={principle.title}
-                    className="rounded-2xl border border-mist bg-white shadow-sm p-4"
+                    className="rounded-2xl bg-white p-4 text-[#6B6B6B] shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_1px_#ECECEC]"
                   >
                     <h2 className="font-semibold">{principle.title}</h2>
-                    <p className="mt-1 text-sm leading-relaxed text-coal">
+                    <p className="mt-1 text-sm leading-relaxed">
                       {principle.text}
                     </p>
                   </section>

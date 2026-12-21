@@ -29,9 +29,8 @@ const validBody = {
   division: "総務課",
   title: "避難訓練のお知らせ",
   body: "明日10時から避難訓練を行います。",
-  points: ["集合場所は正門前です"],
   langs: ["id", "en"],
-  model: "particle-ai/particle-1:free",
+  model: "openai/gpt-6-luna",
 };
 
 describe("POST /api/translate-slide (mock LLM)", () => {
@@ -52,20 +51,20 @@ describe("POST /api/translate-slide (mock LLM)", () => {
     );
     expect(response.status).toBe(200);
     const data = (await response.json()) as {
-      results: Record<string, { ok: boolean; title?: string; points?: string[] }>;
+      results: Record<string, { ok: boolean; title?: string; body?: string }>;
       imageGrounded: boolean;
     };
     expect(Object.keys(data.results)).toHaveLength(7);
     expect(data.results.id.ok).toBe(true);
     expect(data.results.id.title).toContain("[MOCK id]");
-    expect(data.results.id.points).toHaveLength(1);
+    expect(data.results.id.body).toContain("[MOCK id]");
     expect(data.imageGrounded).toBe(false);
   });
 
   it("rejects a missing key, a non-Japanese slide, and eight languages", async () => {
     expect((await POST(slideRequest(validBody, null))).status).toBe(401);
     expect(
-      (await POST(slideRequest({ ...validBody, title: "Notice", body: "Tomorrow", points: [] }))).status,
+      (await POST(slideRequest({ ...validBody, title: "Notice", body: "Tomorrow" }))).status,
     ).toBe(400);
     expect(
       (
@@ -138,7 +137,7 @@ describe("POST /api/translate-slide (mock LLM)", () => {
     const response = await POST(
       slideRequest({
         ...validBody,
-        points: Array.from({ length: 11 }, (_, i) => `ポイント${i}`),
+        body: "あ".repeat(1001),
       }),
     );
     expect(response.status).toBe(400);

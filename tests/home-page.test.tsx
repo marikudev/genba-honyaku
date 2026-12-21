@@ -200,21 +200,25 @@ describe("HomePage session behaviour", () => {
     fireEvent.click(
       screen.getByRole("button", { name: ja.sidebarHideLabel }),
     );
-    // The input column is gone — no source textarea — and the
-    // rail's top button offers the way back. The model picker
-    // stays: it lives in the context bar now, not the column.
-    // (The per-panel translate buttons stay too: they belong
-    // to the panels, not the column.)
+    // The sidebar is gone — no source textarea — and the
+    // rail's top button offers the way back. Since Tahap C1
+    // the model picker and context fields live inside the
+    // sidebar, so they hide with it in display mode; the
+    // C4 rail keeps product icons and card numbers, and
+    // expanding restores the fields. (The
+    // per-panel translate buttons stay: they belong to the
+    // panels, not the sidebar.)
     expect(screen.queryByDisplayValue(source.text)).toBeNull();
-    expect(screen.getByText(ja.llmLabel)).toBeInTheDocument();
+    expect(screen.queryByText(ja.llmLabel)).toBeNull();
     expect(
       screen.getByRole("button", { name: ja.sidebarShowLabel }),
     ).toBeInTheDocument();
     // The rail holds the show button, the cards by number —
-    // here the one stored card — and the add button; the card
-    // loads from the rail.
+    // here the one stored card — and the add button (product
+    // icons are links, not buttons); the card loads from
+    // the rail.
     const rail = screen.getByLabelText(ja.cardsTitle);
-    expect(within(rail).getAllByRole("button")).toHaveLength(3);
+    expect(within(rail).getAllByRole("button")).toHaveLength(2);
     const slotButton = within(rail).getByRole("button", { name: /01/ });
     expect(slotButton).not.toHaveAttribute("aria-current");
     fireEvent.click(slotButton);
@@ -297,20 +301,28 @@ describe("HomePage session behaviour", () => {
     expect(screen.queryByText(/有効期限まで残り/)).toBeNull();
   });
 
-  it("saves the current input as a new card with one click and persists it", async () => {
+  it("saving asks for a required title first, then persists the card", async () => {
     render(<HomePage />);
     const textarea = await screen.findByLabelText(ja.sourceLabel);
     fireEvent.change(textarea, { target: { value: "新しい連絡文です" } });
 
-    // One click, no dialog: the card appears at once,
-    // untitled, and the content is persisted.
     fireEvent.click(
       screen.getByRole("button", { name: ja.saveToCardButton }),
     );
+    const dialog = await screen.findByRole("dialog", {
+      name: ja.titleLabel,
+    });
+    // Title is required: save stays disabled until typed.
     expect(
-      screen.queryByRole("dialog", { name: ja.cardEditDialogTitle }),
-    ).toBeNull();
-    expect(await screen.findByText(ja.cardUntitled)).toBeInTheDocument();
+      within(dialog).getByRole("button", { name: ja.saveConfirmButton }),
+    ).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText(ja.titleLabel), {
+      target: { value: "連絡" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: ja.saveConfirmButton }),
+    );
+    expect(await screen.findByText("連絡")).toBeInTheDocument();
     expect(screen.getByText(ja.statusSaved)).toBeInTheDocument();
     const stored = window.localStorage.getItem(STORAGE_KEYS.cards);
     expect(stored).toContain("新しい連絡文です");
@@ -323,6 +335,17 @@ describe("HomePage session behaviour", () => {
     fireEvent.click(
       screen.getByRole("button", { name: ja.saveToCardButton }),
     );
+    const saveDialog = await screen.findByRole("dialog", {
+      name: ja.titleLabel,
+    });
+    fireEvent.change(within(saveDialog).getByLabelText(ja.titleLabel), {
+      target: { value: "仮" },
+    });
+    fireEvent.click(
+      within(saveDialog).getByRole("button", {
+        name: ja.saveConfirmButton,
+      }),
+    );
     fireEvent.click(
       await screen.findByRole("button", {
         name: new RegExp(`^${ja.cardEditButton}`),
@@ -331,8 +354,9 @@ describe("HomePage session behaviour", () => {
     const dialog = await screen.findByRole("dialog", {
       name: ja.cardEditDialogTitle,
     });
-    // An untitled card opens with an empty field, and the
-    // save button stays disabled until a title is typed.
+    fireEvent.change(within(dialog).getByLabelText(ja.titleLabel), {
+      target: { value: "" },
+    });
     expect(
       screen.getByRole("button", { name: ja.saveConfirmButton }),
     ).toBeDisabled();
@@ -364,7 +388,9 @@ describe("HomePage session behaviour", () => {
       screen.getByRole("button", { name: ja.deleteSessionButton }),
     );
     fireEvent.click(
-      screen.getByRole("button", { name: ja.deleteConfirmButton }),
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: ja.deleteSessionButton,
+      }),
     );
 
     await waitFor(() => {
@@ -647,7 +673,7 @@ describe("HomePage panels", () => {
 
     // Change the model: the same input may now be translated again,
     // with the new model.
-    chooseModel("Particle-1");
+    chooseModel("Nemotron 3 Ultra");
     const rearmed = inputSection().getByRole("button", {
       name: ja.translateButton,
     });
@@ -661,7 +687,7 @@ describe("HomePage panels", () => {
       RequestInit,
     ];
     expect(JSON.parse(init.body as string).model).toBe(
-      "particle-ai/particle-1:free",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
     );
     expect(
       await inputSection().findByRole("button", {
@@ -868,16 +894,14 @@ describe("HomePage panels", () => {
     // Picker order: the two free models, then Luna.
     expect(options.map((option) => option.dataset.value)).toEqual([
       "nvidia/nemotron-3-ultra-550b-a55b:free",
-      "particle-ai/particle-1:free",
       "openai/gpt-6-luna",
+      "sakana/fugu-max",
     ]);
     expect(options[0].textContent).toContain("Nemotron 3 Ultra");
     expect(options[0].textContent).toContain(ja.modelChipFree);
-    expect(options[1].textContent).toContain("Particle-1");
-    expect(options[1].textContent).toContain(ja.modelChipFree);
-    expect(options[2].textContent).toContain("GPT-6 Luna");
-    expect(options[2].textContent).toContain(ja.modelChipRecommended);
-    expect(options[2].textContent).not.toContain("推論");
+    expect(options[1].textContent).toContain("GPT-6 Luna");
+    expect(options[1].textContent).toContain(ja.modelChipRecommended);
+    expect(options[1].textContent).not.toContain("推論");
 
     // No model chosen: the translate button is disabled and no
     // request can leave, so no tokens can be spent by accident.
@@ -888,7 +912,7 @@ describe("HomePage panels", () => {
     fireEvent.click(translateButton);
     expect(translateCalls(fetchMock)).toHaveLength(0);
 
-    fireEvent.click(options[2]);
+    fireEvent.click(options[1]);
     await waitFor(() => {
       expect(loadSessionDraft(window.sessionStorage)?.model).toBe(
         "openai/gpt-6-luna",
@@ -934,14 +958,9 @@ describe("HomePage card storage ", () => {
     fireEvent.click(
       screen.getByRole("button", { name: ja.saveToCardButton }),
     );
-    const editButtons = await screen.findAllByRole("button", {
-      name: new RegExp(`^${ja.cardEditButton}`),
-    });
-    fireEvent.click(editButtons[editButtons.length - 1]);
     const dialog = await screen.findByRole("dialog", {
-      name: ja.cardEditDialogTitle,
+      name: ja.titleLabel,
     });
-    // The title is required in the edit dialog.
     fireEvent.change(within(dialog).getByLabelText(ja.titleLabel), {
       target: { value: title },
     });
@@ -950,10 +969,11 @@ describe("HomePage card storage ", () => {
     );
     await waitFor(() => {
       expect(
-        screen.queryByRole("dialog", { name: ja.cardEditDialogTitle }),
+        screen.queryByRole("dialog", { name: ja.titleLabel }),
       ).toBeNull();
     });
   }
+
 
   it("edit dialog: a new card's title field starts blank, never with the previous card's title", async () => {
     mockTranslateFetch({
@@ -998,12 +1018,8 @@ describe("HomePage card storage ", () => {
     fireEvent.click(
       screen.getByRole("button", { name: ja.saveToCardButton }),
     );
-    const editButtonsAfter = await screen.findAllByRole("button", {
-      name: new RegExp(`^${ja.cardEditButton}`),
-    });
-    fireEvent.click(editButtonsAfter[editButtonsAfter.length - 1]);
     dialog = await screen.findByRole("dialog", {
-      name: ja.cardEditDialogTitle,
+      name: ja.titleLabel,
     });
     expect(
       (within(dialog).getByLabelText(ja.titleLabel) as HTMLInputElement)
@@ -1358,7 +1374,7 @@ describe("HomePage GC-06 credit layers", () => {
     });
     expect(free).not.toHaveAttribute("aria-disabled", "true");
     const freeParticle = screen.getByRole("option", {
-      name: /particle-ai\/particle-1:free/,
+      name: /nvidia\/nemotron-3-ultra-550b-a55b:free/,
     });
     expect(freeParticle).not.toHaveAttribute("aria-disabled", "true");
 

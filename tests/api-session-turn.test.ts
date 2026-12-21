@@ -23,7 +23,7 @@ const baseTurn = {
   targetLang: "id",
   division: "組立",
   topic: "評価面談",
-  model: "particle-ai/particle-1:free",
+  model: "openai/gpt-6-luna",
   fromVoice: true,
   history: [],
 };
@@ -104,7 +104,6 @@ describe("POST /api/translate session turns (mock LLM)", () => {
         material: {
           title: "緊急停止",
           body: "赤いボタンを押してください",
-          keyPoints: ["押す前に声をかける"],
         },
         image: { mediaType: "image/png", dataBase64: png1x1 },
       }),
@@ -128,7 +127,6 @@ describe("POST /api/translate session turns (mock LLM)", () => {
         material: {
           title: "緊急停止",
           body: "あ".repeat(1001),
-          keyPoints: [],
         },
       }),
     );

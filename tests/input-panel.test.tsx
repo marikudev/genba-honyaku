@@ -123,13 +123,13 @@ describe("InputPanel composer", () => {
     ).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("the character counter rides inside the composer, beside the translate button", () => {
+  it("no character counter inside the composer (removed 2026-12-19)", () => {
     render(<Harness initial="テスト" />);
     // No visible label row above the box: the field's name
     // is the text area's aria-label only.
     expect(screen.queryByText(ja.sourceLabel)).toBeNull();
     expect(screen.getByLabelText(ja.sourceLabel)).toBeInTheDocument();
-    expect(screen.getByText(`3 / 300 ${ja.charUnit}`)).toBeInTheDocument();
+    expect(screen.queryByText(`3 / 300 ${ja.charUnit}`)).toBeNull();
   });
 });
 

@@ -7,6 +7,7 @@
 export const LANGUAGES = [
   {
     code: "id",
+    keyPointLabel: "Poin penting",
     modelName: "Indonesian",
     panelLabel: "Indonesia",
     uiNameJa: "インドネシア語",
@@ -16,6 +17,7 @@ export const LANGUAGES = [
   },
   {
     code: "my",
+    keyPointLabel: "အဓိကအချက်",
     modelName: "Burmese (Myanmar)",
     panelLabel: "မြန်မာဘာသာ",
     uiNameJa: "ミャンマー語",
@@ -23,6 +25,7 @@ export const LANGUAGES = [
   },
   {
     code: "pt",
+    keyPointLabel: "Ponto importante",
     // modelName keeps the regional precision for the LLM; the UI
     // names dropped the qualifiers.
     modelName: "Brazilian Portuguese",
@@ -32,6 +35,7 @@ export const LANGUAGES = [
   },
   {
     code: "en",
+    keyPointLabel: "Key point",
     modelName: "American English",
     panelLabel: "English",
     uiNameJa: "英語",
@@ -39,6 +43,7 @@ export const LANGUAGES = [
   },
   {
     code: "vi",
+    keyPointLabel: "Điểm quan trọng",
     modelName: "Vietnamese",
     panelLabel: "Tiếng Việt",
     uiNameJa: "ベトナム語",
@@ -46,6 +51,7 @@ export const LANGUAGES = [
   },
   {
     code: "fil",
+    keyPointLabel: "Mahalagang punto",
     modelName: "Filipino",
     panelLabel: "Filipino",
     uiNameJa: "タガログ語",
@@ -53,6 +59,7 @@ export const LANGUAGES = [
   },
   {
     code: "zh",
+    keyPointLabel: "重点",
     // Simplified characters only (zh-CN), the variant verified
     // in evaluation and the variant mainland-Chinese trainees
     // in Japan read; Traditional is a separate decision.

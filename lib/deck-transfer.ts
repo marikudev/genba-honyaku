@@ -8,7 +8,7 @@ import { sanitizeDeck, type Deck } from "@/lib/decks";
 // pure and unit-tested.
 
 export interface DecksExportEnvelope {
-  app: "shokuba-connect";
+  app: "genba-honyaku";
   kind: "kyouiku-decks";
   version: 1;
   exportedAt: string;
@@ -17,7 +17,7 @@ export interface DecksExportEnvelope {
 
 export function buildDecksExportJson(decks: Deck[], exportedAt: Date): string {
   const envelope: DecksExportEnvelope = {
-    app: "shokuba-connect",
+    app: "genba-honyaku",
     kind: "kyouiku-decks",
     version: 1,
     exportedAt: exportedAt.toISOString(),

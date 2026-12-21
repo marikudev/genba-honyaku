@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { KyouikuDeckPanel } from "@/components/KyouikuDeckPanel";
@@ -23,6 +23,10 @@ function deckWithThreeSlides(): Deck {
 function renderPanel(handlers: {
   onMoveSlide?: (slideId: string, direction: -1 | 1) => void;
   onReorderSlide?: (slideId: string, insertIndex: number) => void;
+  onDeleteSlide?: (slideId: string) => void;
+  onDeleteDeck?: () => void;
+  variant?: "full" | "rail";
+  onShowInput?: () => void;
 }) {
   const deck = deckWithThreeSlides();
   render(
@@ -32,10 +36,13 @@ function renderPanel(handlers: {
       activeSlideId="s1"
       onSelectDeck={() => undefined}
       onAddDeck={() => undefined}
-      onDeleteDeck={() => undefined}
+      onDeleteDeck={handlers.onDeleteDeck ?? (() => undefined)}
       onDeckChange={() => undefined}
       onSelectSlide={() => undefined}
       onAddSlide={() => undefined}
+      onDeleteSlide={handlers.onDeleteSlide ?? (() => undefined)}
+      variant={handlers.variant}
+      onShowInput={handlers.onShowInput}
       onMoveSlide={handlers.onMoveSlide ?? (() => undefined)}
       onReorderSlide={handlers.onReorderSlide ?? (() => undefined)}
       onExportDecks={() => undefined}
@@ -81,6 +88,59 @@ describe("KyouikuDeckPanel slide ordering", () => {
     fireEvent(rowOf("s3") as HTMLElement, over);
     fireEvent.drop(rowOf("s3") as HTMLElement, { dataTransfer });
     expect(onReorderSlide).toHaveBeenCalledWith("s1", 3);
+  });
+
+  it("deck and slide rows carry 削除 buttons behind the confirm dialog", async () => {
+    const onDeleteDeck = vi.fn();
+    const onDeleteSlide = vi.fn();
+    renderPanel({ onDeleteDeck, onDeleteSlide });
+    // One deck 削除 plus one per slide row.
+    const deleteButtons = screen.getAllByRole("button", { name: /削除/ });
+    expect(deleteButtons).toHaveLength(4);
+    expect(deleteButtons[0].querySelector("svg")).not.toBeNull();
+    fireEvent.click(
+      screen.getAllByRole("button", {
+        name: ja.kyouikuDeleteSlideButton,
+      })[1],
+    );
+    await screen.findByText(ja.kyouikuDeleteSlideConfirm);
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: ja.kyouikuDeleteSlideButton,
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(onDeleteSlide).toHaveBeenCalledWith("s2");
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: ja.kyouikuDeleteDeckButton }),
+    );
+    await screen.findByText(ja.kyouikuDeleteDeckConfirm);
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: ja.kyouikuDeleteDeckButton,
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(onDeleteDeck).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("the rail shows product icons in 朝礼・教育・面談 order and expands", async () => {
+    const onShowInput = vi.fn();
+    renderPanel({ variant: "rail", onShowInput });
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/chourei",
+      "/kyouiku",
+      "/mendan",
+    ]);
+    expect(links[1]).toHaveAttribute("aria-current", "page");
+    fireEvent.click(
+      screen.getByRole("button", { name: ja.sidebarShowLabel }),
+    );
+    expect(onShowInput).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole("button", { name: /02/ })).toBeInTheDocument();
   });
 
   it("arrow keys on a focused row move it and keep focus on it", () => {

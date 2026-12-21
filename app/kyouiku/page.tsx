@@ -46,15 +46,21 @@ import { getLlmModel } from "@/lib/models";
 
 const MODEL_STORAGE_KEY = "kyouiku:v1:model";
 const LANGS_STORAGE_KEY = "kyouiku:v1:langs";
+// Collapsed-sidebar display mode, remembered for the
+// browser session only (Tahap K1), like Chourei's draft.
+const SIDEBAR_HIDDEN_KEY = "kyouiku:v1:sidebar-hidden";
 
-function messageForErrorCode(code: unknown): string {
+function messageForErrorCode(code: unknown, _freeModel = false): string {
   if (
     typeof code === "string" &&
     Object.prototype.hasOwnProperty.call(ja.errors, code)
   ) {
-    return ja.errors[code as ApiErrorCode];
+    const message = ja.errors[code as ApiErrorCode];
+    return code === "llm_failed" || code === "bad_output"
+      ? `${message}。${ja.llmFailedFreeHint}`
+      : message;
   }
-  return ja.errors.llm_failed;
+  return `${ja.errors.llm_failed}。${ja.llmFailedFreeHint}`;
 }
 
 export default function KyouikuPage() {
@@ -77,6 +83,7 @@ export default function KyouikuPage() {
   const [paidLocked, setPaidLocked] = useState(false);
   const [presenting, setPresenting] = useState(false);
   const [qaSlideId, setQaSlideId] = useState<string | null>(null);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
 
   // The operator's model and language choices persist across
   // visits (they are preferences, not session data).
@@ -100,11 +107,25 @@ export default function KyouikuPage() {
           }
         }
       }
+      if (
+        window.sessionStorage.getItem(SIDEBAR_HIDDEN_KEY) === "true"
+      ) {
+        setSidebarHidden(true);
+      }
     } catch {
       // Preferences are a convenience; defaults apply.
     }
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
+
+  const handleSidebarHiddenChange = (hidden: boolean) => {
+    setSidebarHidden(hidden);
+    try {
+      window.sessionStorage.setItem(SIDEBAR_HIDDEN_KEY, String(hidden));
+    } catch {
+      // Display mode still applies for this view.
+    }
+  };
 
   const handleModelChange = (modelId: string) => {
     setModel(modelId);
@@ -275,17 +296,7 @@ export default function KyouikuPage() {
     if (!activeDeck || !activeSlide || model === "") {
       return;
     }
-    // Empty point rows are editor scaffolding, not content:
-    // the request — and the stored source snapshot — use the
-    // trimmed list, so the status derivation compares like
-    // with like.
-    const points = activeSlide.points
-      .map((point) => point.trim())
-      .filter((point) => point !== "");
-    const normalized: SlideData = { ...activeSlide, points };
-    if (points.length !== activeSlide.points.length) {
-      updateSlide(activeSlide.id, { points });
-    }
+    const normalized: SlideData = activeSlide;
     setTranslating(true);
     setTranslateError(null);
     try {
@@ -296,8 +307,8 @@ export default function KyouikuPage() {
           theme: activeDeck.theme,
           division: activeDeck.division,
           title: normalized.title,
+          point: normalized.point,
           body: normalized.body,
-          points,
           langs,
           model,
           ...(withImage && normalized.image
@@ -323,13 +334,13 @@ export default function KyouikuPage() {
         if (code === "credits_or_quota" && getLlmModel(model)?.paid) {
           setPaidLocked(true);
         }
-        setTranslateError(messageForErrorCode(code));
+        setTranslateError(messageForErrorCode(code, getLlmModel(model)?.paid === false));
         return;
       }
       const payload = data as {
         results: Record<
           string,
-          | { ok: true; title: string; body: string; points: string[] }
+          | { ok: true; title: string; point: string; body: string }
           | { ok: false }
         >;
         uncertain?: string[];
@@ -341,8 +352,8 @@ export default function KyouikuPage() {
         if (result && result.ok) {
           results[code] = {
             title: result.title,
+            point: result.point ?? "",
             body: result.body,
-            points: result.points,
           };
           succeeded += 1;
         }
@@ -396,7 +407,7 @@ export default function KyouikuPage() {
         if (
           !(await askConfirm({
             message: ja.kyouikuImportConfirmMessage,
-            confirmLabel: ja.kyouikuDeckImportButton,
+            confirmLabel: ja.importButton,
           }))
         ) {
           return;
@@ -424,6 +435,7 @@ export default function KyouikuPage() {
     try {
       window.localStorage.removeItem(MODEL_STORAGE_KEY);
       window.localStorage.removeItem(LANGS_STORAGE_KEY);
+      window.sessionStorage.removeItem(SIDEBAR_HIDDEN_KEY);
     } catch {
       // Nothing else to clear.
     }
@@ -440,121 +452,193 @@ export default function KyouikuPage() {
     paidLocked,
   });
 
+  const deleteSessionButton = (
+    <button
+      type="button"
+      onClick={() => {
+        void (async () => {
+          if (
+            await askConfirm({
+              message: ja.deleteSessionConfirmMessage,
+              confirmLabel: ja.deleteSessionButton,
+              danger: true,
+            })
+          ) {
+            await handleDeleteSession();
+          }
+        })();
+      }}
+      className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-sm bg-red-700 px-3 text-xs whitespace-nowrap font-semibold text-white shadow-[0_1px_2px_rgb(89_89_89/0.12)] hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B]"
+    >
+      {ja.deleteSessionButton}
+    </button>
+  );
+
+  const deckPanelProps = {
+    decks,
+    activeDeck,
+    activeSlideId: activeSlide?.id ?? null,
+    onSelectDeck: (deckId: string) => {
+      setActiveDeckId(deckId);
+      const deck = decks.find((item) => item.id === deckId);
+      setActiveSlideId(deck?.slides[0]?.id ?? null);
+    },
+    onAddDeck: handleAddDeck,
+    onDeleteDeck: handleDeleteDeck,
+    onDeckChange: (patch: Partial<Deck>) => {
+      if (activeDeck) {
+        commitDeck({ ...activeDeck, ...patch });
+      }
+    },
+    onSelectSlide: setActiveSlideId,
+    onAddSlide: handleAddSlide,
+    onDeleteSlide: handleDeleteSlide,
+    onMoveSlide: handleMoveSlide,
+    onReorderSlide: handleReorderSlide,
+    onExportDecks: handleExportDecks,
+    onImportFile: handleImportFile,
+    storageError: decksState.storageError,
+  };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-wrap items-start gap-3 border-b border-mist bg-white px-3 py-2">
-        {/* The navbar follows the 朝礼 format: product
-            switcher, model picker, usage meter. */}
-        <div className="mr-2">
-          <ProductSwitcher current="kyouiku" />
-        </div>
-        <div className="flex items-start gap-2">
-          <label
-            htmlFor="kyouiku-navbar-model"
-            className="pt-1.5 text-[13px] font-semibold"
-          >
-            {ja.llmLabel}
-          </label>
-          <div className="w-64">
-            <ModelPicker
-              id="kyouiku-navbar-model"
-              product="kyouiku"
-              value={model}
-              onChange={handleModelChange}
-              paidDisabled={paidDisabled}
+      {/* Tahap K1 shell: the old top navbar is gone. The
+          sidebar is a white surface on the #F6F6F6 workspace,
+          header one row (Genba wordmark, 教育 dropdown,
+          collapse icon), model inline with usage below it,
+          then the deck panel, delete-session anchored in the
+          bottom row. Collapsed, it becomes the 68px rail. */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#F6F6F6] lg:flex-row lg:overflow-hidden">
+        {sidebarHidden ? (
+          <div className="flex w-[68px] shrink-0 bg-white px-2 py-3 shadow-[0_0_0_1px_#ECECEC,4px_0_16px_rgb(89_89_89/0.05)] lg:min-h-0">
+            <KyouikuDeckPanel
+              {...deckPanelProps}
+              variant="rail"
+              onShowInput={() => {
+                handleSidebarHiddenChange(false);
+              }}
             />
           </div>
-        </div>
-        <UsageMeter parts={meter.usageParts} />
-        {session.sessionWarning ? (
-          <p className="pt-1.5 text-sm font-semibold text-coal">
-            {session.sessionWarning}
-          </p>
-        ) : null}
-        <button
-          type="button"
-          onClick={() => {
-            void (async () => {
-              if (
-                await askConfirm({
-                  message: ja.deleteSessionConfirmMessage,
-                  confirmLabel: ja.deleteSessionButton,
-                  danger: true,
-                })
-              ) {
-                await handleDeleteSession();
-              }
-            })();
-          }}
-          className="btn-danger ml-auto"
-        >
-          {ja.deleteSessionButton}
-        </button>
-      </header>
-
-      {!decksState.ready ? (
-        <div className="flex flex-1 flex-col" />
-      ) : (
-        <div className="flex min-h-0 flex-1">
-          <KyouikuDeckPanel
-            decks={decks}
-            activeDeck={activeDeck}
-            activeSlideId={activeSlide?.id ?? null}
-            onSelectDeck={(deckId) => {
-              setActiveDeckId(deckId);
-              const deck = decks.find((item) => item.id === deckId);
-              setActiveSlideId(deck?.slides[0]?.id ?? null);
-            }}
-            onAddDeck={handleAddDeck}
-            onDeleteDeck={handleDeleteDeck}
-            onDeckChange={(patch) => {
-              if (activeDeck) {
-                commitDeck({ ...activeDeck, ...patch });
-              }
-            }}
-            onSelectSlide={setActiveSlideId}
-            onAddSlide={handleAddSlide}
-            onMoveSlide={handleMoveSlide}
-            onReorderSlide={handleReorderSlide}
-            onExportDecks={handleExportDecks}
-            onImportFile={handleImportFile}
-            storageError={decksState.storageError}
-          />
-          {activeDeck && activeSlide ? (
-            <KyouikuSlideEditor
-              slide={activeSlide}
-              onSlideChange={(patch) => {
-                updateSlide(activeSlide.id, patch);
-              }}
-              onDeleteSlide={() => {
-                handleDeleteSlide(activeSlide.id);
-              }}
-              onImageFile={handleImageFile}
-              onRemoveImage={() => {
-                updateSlide(activeSlide.id, { image: null });
-              }}
-              imageError={imageError}
-              model={model}
-              langs={langs}
-              onLangsChange={handleLangsChange}
-              translating={translating}
-              onTranslate={handleTranslate}
-              translateError={translateError}
-              uncertain={uncertainBySlide[activeSlide.id] ?? []}
-              onPresent={() => {
-                setPresenting(true);
-              }}
-              onQaOpen={() => {
-                setQaSlideId(activeSlide.id);
-              }}
-            />
-          ) : (
-            <div className="flex flex-1 items-center justify-center p-6">
-              <p className="text-sm text-coal">{ja.kyouikuNoDeckMessage}</p>
+        ) : (
+          <div className="flex shrink-0 flex-col gap-4 bg-white px-6 py-4 shadow-[0_0_0_1px_#ECECEC,4px_0_16px_rgb(89_89_89/0.05)] lg:min-h-0 lg:w-[clamp(320px,31vw,380px)]">
+            <header className="flex items-center gap-2">
+              <div
+                aria-label="Genba 翻訳"
+                className="flex shrink-0 items-baseline gap-1.5 leading-none font-[686] text-[#6B6B6B]"
+              >
+                <span
+                  aria-hidden="true"
+                  className="text-[20px]"
+                  style={{
+                    fontFamily:
+                      "var(--font-google-sans), var(--font-noto-jp), sans-serif",
+                  }}
+                >
+                  Genba
+                </span>
+                <span aria-hidden="true" className="text-[20px]">
+                  翻訳
+                </span>
+              </div>
+              <ProductSwitcher current="kyouiku" variant="sidebar" />
+              <button
+                type="button"
+                onClick={() => {
+                  handleSidebarHiddenChange(true);
+                }}
+                aria-label={ja.sidebarHideLabel}
+                title={ja.sidebarHideLabel}
+                className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-sm text-[#6B6B6B] hover:bg-[#ECECEC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B]"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-5 w-5"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <path d="M9.5 4v16" />
+                </svg>
+              </button>
+            </header>
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="kyouiku-navbar-model"
+                  className="w-[88px] shrink-0 text-[14px] font-semibold whitespace-nowrap text-[#6B6B6B]"
+                >
+                  {ja.llmLabel}
+                </label>
+                <div className="min-w-0 flex-1">
+                  <ModelPicker
+                    id="kyouiku-navbar-model"
+                    product="kyouiku"
+                    value={model}
+                    onChange={handleModelChange}
+                    paidDisabled={paidDisabled}
+                    variant="sidebar"
+                  />
+                </div>
+              </div>
+              <div className="pl-24">
+                <UsageMeter parts={meter.usageParts} variant="inline" />
+              </div>
+              {session.sessionWarning ? (
+                <p className="text-sm font-semibold text-graphite">
+                  {session.sessionWarning}
+                </p>
+              ) : null}
             </div>
-          )}
-        </div>
-      )}
+            {!decksState.ready ? (
+              <div className="flex flex-1 flex-col" />
+            ) : (
+              <KyouikuDeckPanel
+                {...deckPanelProps}
+                bottomLeft={deleteSessionButton}
+              />
+            )}
+          </div>
+        )}
+
+        {!decksState.ready ? (
+          <div className="flex flex-1 flex-col" />
+        ) : activeDeck && activeSlide ? (
+          <KyouikuSlideEditor
+            slide={activeSlide}
+            onSlideChange={(patch) => {
+              updateSlide(activeSlide.id, patch);
+            }}
+            onImageFile={handleImageFile}
+            onRemoveImage={() => {
+              updateSlide(activeSlide.id, { image: null });
+            }}
+            imageError={imageError}
+            model={model}
+            langs={langs}
+            onLangsChange={handleLangsChange}
+            translating={translating}
+            onTranslate={handleTranslate}
+            translateError={translateError}
+            uncertain={uncertainBySlide[activeSlide.id] ?? []}
+            onPresent={() => {
+              setPresenting(true);
+            }}
+            onQaOpen={() => {
+              setQaSlideId(activeSlide.id);
+            }}
+          />
+        ) : (
+          <div className="flex flex-1 items-center justify-center p-6">
+            <p className="text-sm text-graphite">
+              {ja.kyouikuNoDeckMessage}
+            </p>
+          </div>
+        )}
+      </div>
 
       {presenting && activeDeck && activeSlide ? (
         <KyouikuPresentation

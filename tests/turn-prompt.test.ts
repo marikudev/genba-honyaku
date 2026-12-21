@@ -81,13 +81,14 @@ describe("turn prompts (PRD section 7)", () => {
       targetLang: "id",
       material: {
         title: "緊急停止",
+        point: "まず止める",
         body: "赤いボタンを押してください",
-        keyPoints: ["押す前に声をかける"],
       },
     });
     expect(message).toContain("<material>");
     expect(message).toContain("<title>緊急停止</title>");
-    expect(message).toContain("<point>押す前に声をかける</point>");
+    expect(message).toContain("<point>まず止める</point>");
+    expect(message).toContain("<body>赤いボタンを押してください</body>");
   });
 
   it("omits the history block when there are no previous turns", () => {

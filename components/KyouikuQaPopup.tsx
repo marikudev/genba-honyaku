@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { SessionCore } from "@/components/SessionCore";
 import type { Deck, SlideData } from "@/lib/decks";
@@ -29,6 +29,8 @@ export function KyouikuQaPopup({
   onClose: () => void;
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const [phase, setPhase] = useState<"setup" | "active">("setup");
+  const endSessionRef = useRef<(() => Promise<void>) | null>(null);
 
   // The pop-up behaves like a dialog: focus moves into it
   // when it opens, Escape closes it, and focus returns to
@@ -52,7 +54,7 @@ export function KyouikuQaPopup({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[60] overflow-y-auto bg-ink/60 p-4">
+    <div className="fixed inset-0 z-[60] overflow-y-auto bg-[rgb(89_89_89/0.35)] p-4">
       <div
         ref={panelRef}
         tabIndex={-1}
@@ -66,13 +68,23 @@ export function KyouikuQaPopup({
           </span>
           <button
             type="button"
-            onClick={onClose}
-            className="btn-secondary ml-auto"
+            onClick={() => {
+              if (phase === "active") {
+                void endSessionRef.current?.();
+              } else {
+                onClose();
+              }
+            }}
+            className="ml-auto inline-flex min-h-10 items-center justify-center rounded-full bg-red-50 px-[18px] text-sm font-semibold text-red-700 shadow-[0_0_0_1px_#FECACA] hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B]"
           >
-            {ja.kyouikuQaCloseButton}
+            {phase === "active"
+              ? ja.kyouikuQaEndButton
+              : ja.kyouikuQaCloseButton}
           </button>
         </div>
         <SessionCore
+          onPhaseChange={setPhase}
+          endSessionRef={endSessionRef}
           sessionActive={sessionActive}
           onUnauthorized={onUnauthorized}
           storagePrefix="kyouiku-qa"
@@ -81,8 +93,8 @@ export function KyouikuQaPopup({
           material={{
             deckTitle: deck.title,
             title: slide.title,
+            point: slide.point,
             body: slide.body,
-            keyPoints: slide.points,
             image: slide.image,
           }}
           intro={

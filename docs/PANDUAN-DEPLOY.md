@@ -1,6 +1,12 @@
-# Panduan Deploy — Shokuba Connect di Cloudflare Workers
+# Panduan Deploy — Genba Honyaku di Cloudflare Workers
 
-Panduan ini menjelaskan cara menerbitkan Shokuba Connect ke internet
+> Catatan rename (2026-12-21): nama Worker kini
+> `genba-honyaku`; deploy berikutnya membuat Worker baru
+> dengan alamat workers.dev baru. Worker lama dihapus
+> manual di dashboard setelah Worker baru terverifikasi;
+> alamat lama tidak lagi menjadi tujuan deploy.
+
+Panduan ini menjelaskan cara menerbitkan Genba Honyaku ke internet
 memakai **Cloudflare Workers**, langkah demi langkah, dari nol sampai
 situs bisa dibuka. Ditulis untuk pembaca awam: setiap istilah teknis
 dijelaskan saat pertama kali muncul.
@@ -21,7 +27,7 @@ Ada tiga tempat yang perlu dibedakan:
 
 | Tempat | Isi |
 |---|---|
-| **Komputer Anda** | Folder proyek `shokuba-connect`. Di sini Anda menjalankan perintah build dan deploy. |
+| **Komputer Anda** | Folder proyek `genba-honyaku`. Di sini Anda menjalankan perintah build dan deploy. |
 | **GitHub** | Tempat menyimpan kode sumber (riwayat perubahan). Deploy TIDAK lewat GitHub — GitHub hanya gudang kode. |
 | **Cloudflare Workers** | Server tempat aplikasi berjalan dan bisa diakses publik lewat sebuah alamat web. |
 
@@ -32,7 +38,7 @@ Alur deploy-nya sederhana:
    untuk program yang berjalan di Cloudflare).
 3. Wrangler mengunggah Worker itu ke akun Cloudflare Anda.
 4. Cloudflare menyajikan aplikasi di alamat
-   `https://shokuba-connect.<subdomain-anda>.workers.dev`
+   `https://genba-honyaku.<subdomain-anda>.workers.dev`
    (dan di domain kustom bila Anda memasangnya, lihat bagian 7).
 
 Tidak ada database dan tidak ada kunci rahasia milik aplikasi: setiap
@@ -65,7 +71,7 @@ terpaku di proyek, bukan versi global.)
 1. Daftar di https://dash.cloudflare.com — gratis.
 2. Setelah masuk, Cloudflare akan memberi Anda **subdomain
    workers.dev** (mis. `namaanda.workers.dev`). Alamat publik aplikasi
-   akan menjadi `shokuba-connect.namaanda.workers.dev`. Nama ini bisa
+   akan menjadi `genba-honyaku.namaanda.workers.dev`. Nama ini bisa
    diganti nanti di dashboard; tidak mengikat.
 
 ### 2.3 Login Wrangler
@@ -156,7 +162,7 @@ npm.cmd run deploy:cf
 
 Perintah ini (1) membangun Worker lewat adaptor OpenNext, lalu
 (2) mengunggahnya dengan Wrangler. Saat pertama kali, Wrangler
-membuat Worker bernama `shokuba-connect` di akun Anda. Di akhir proses
+membuat Worker bernama `genba-honyaku` di akun Anda. Di akhir proses
 Wrangler mencetak alamat `workers.dev` aplikasi Anda — buka alamat
 itu dan jalankan **cek asap pascadeploy** (bagian 6).
 
@@ -184,7 +190,7 @@ menyajikannya gratis tanpa batas jumlah.
 
 ## 6. Cek asap pascadeploy (wajib, ±3 menit)
 
-1. Buka alamat `workers.dev` aplikasi. Halaman depan Shokuba Connect
+1. Buka alamat `workers.dev` aplikasi. Halaman depan Genba Honyaku
    tampil (bukan halaman error Cloudflare).
 2. Lencana **mock tidak boleh tampil** di pojok layar. Bila tampil,
    berarti `LLM_MODE` bukan `openrouter` — jangan lanjutkan, periksa
@@ -204,7 +210,7 @@ menyajikannya gratis tanpa batas jumlah.
 Bila Anda punya domain sendiri yang DNS-nya dikelola Cloudflare:
 
 1. Dashboard Cloudflare → **Workers & Pages** → pilih Worker
-   `shokuba-connect` → **Settings** → **Domains & Routes** →
+   `genba-honyaku` → **Settings** → **Domains & Routes** →
    **Add** → **Custom Domain**.
 2. Isi nama domain/subdomain, simpan. Cloudflare mengatur DNS dan
    sertifikat HTTPS secara otomatis; biasanya aktif dalam beberapa
@@ -219,7 +225,7 @@ Bila Anda punya domain sendiri yang DNS-nya dikelola Cloudflare:
 Setiap deploy tersimpan sebagai versi bernomor di dashboard. Bila
 rilis terbaru bermasalah:
 
-**Lewat dashboard:** Workers & Pages → `shokuba-connect` →
+**Lewat dashboard:** Workers & Pages → `genba-honyaku` →
 **Deployments** → temukan versi sebelumnya yang sehat → menu
 titik-tiga → **Rollback**. Produksi langsung kembali ke versi itu.
 
@@ -239,7 +245,7 @@ yang sama, jadi pemulihan ini aman dicoba.
 ## 9. Melihat pemakaian dan log
 
 - **Jumlah pemakaian** (untuk laporan berkala): dashboard Cloudflare →
-  Worker `shokuba-connect` → **Metrics**. Angka permintaan (requests)
+  Worker `genba-honyaku` → **Metrics**. Angka permintaan (requests)
   adalah bahan pengukuran pemakaian proyek: permintaan ke
   `/api/verify` ≈ sesi yang dimulai, ke `/api/translate` ≈ aksi
   terjemahan, ke `/api/usage` diabaikan (itu panggilan meter).

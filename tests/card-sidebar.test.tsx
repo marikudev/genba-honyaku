@@ -158,6 +158,62 @@ describe("CardSidebar", () => {
     expect(onHideSidebar).toHaveBeenCalledTimes(1);
   });
 
+  it("showHideControl=false leaves collapsing to the sidebar header", () => {
+    renderSidebar([savedCard], { showHideControl: false });
+    expect(
+      screen.queryByRole("button", { name: ja.sidebarHideLabel }),
+    ).toBeNull();
+    // The panel-count control beside it stays.
+    expect(screen.getByLabelText(ja.displayLabel)).toBeInTheDocument();
+  });
+
+  it("the bottom row carries bottomLeft and the shortened upload label", () => {
+    renderSidebar([savedCard], {
+      showHideControl: false,
+      bottomLeft: <button type="button">{ja.deleteSessionButton}</button>,
+    });
+    expect(
+      screen.getByRole("button", { name: ja.deleteSessionButton }),
+    ).toBeInTheDocument();
+    // Malik 2026-12-17: JSONをアップロード shortened to
+    // アップロード so the bottom row stays one line.
+    expect(ja.importButton).toBe("アップロード");
+    expect(
+      screen.getByRole("button", { name: "アップロード" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: ja.exportButton }),
+    ).toBeInTheDocument();
+    // The old guide line row is gone (reference layout).
+    expect(screen.queryByText(ja.cardsGuideText)).toBeNull();
+  });
+
+  it("the rail shows product icons in 朝礼・教育・面談 order and expands", () => {
+    const onShowInput = vi.fn();
+    renderSidebar([savedCard], { variant: "rail", onShowInput });
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/chourei",
+      "/kyouiku",
+      "/mendan",
+    ]);
+    expect(links.map((link) => link.getAttribute("aria-label"))).toEqual([
+      ja.appTitle,
+      ja.kyouikuName,
+      ja.mendanName,
+    ]);
+    expect(links[0]).toHaveAttribute("aria-current", "page");
+    fireEvent.click(
+      screen.getByRole("button", { name: ja.sidebarShowLabel }),
+    );
+    expect(onShowInput).toHaveBeenCalledTimes(1);
+    // Card numbers and the save button stay on the rail.
+    expect(screen.getByRole("button", { name: /01/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: ja.saveToCardButton }),
+    ).toBeInTheDocument();
+  });
+
   it("dropping on the bottom half of a row reports the insertion index after it", () => {
     const onReorderCard = vi.fn();
     const third: CardData = { ...savedCard, id: "card-third", title: "三枚目" };

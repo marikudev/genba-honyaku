@@ -142,14 +142,11 @@ const MAX_SLIDE_POINT_CODE_POINTS = 1000;
 // Extracts and validates a slide reply (PRD section 9, KYO-05):
 // the same discipline as parseModelContent, shaped per slide
 // part. A language is kept only when its title/body are strings
-// within the caps (at least one of them non-empty) and its
-// points are exactly as many non-empty strings as the source
-// has points — a part-count mismatch means the structure was
-// not followed, and a half-structured slide must not render.
+// within the caps (at least one of them non-empty) — a
+// half-structured slide must not render.
 export function parseSlideModelContent(
   content: string,
   langs: readonly LanguageCode[],
-  pointCount: number,
 ): LlmSlideResult {
   const failed: LlmSlideResult = {
     translations: {},
@@ -180,38 +177,19 @@ export function parseSlideModelContent(
     const title =
       typeof value.title === "string" ? value.title.trim() : null;
     const body = typeof value.body === "string" ? value.body.trim() : null;
+    const point =
+      typeof value.point === "string" ? value.point.trim() : "";
     if (
       title === null ||
       body === null ||
-      (title === "" && body === "") ||
+      (title === "" && point === "" && body === "") ||
       codePointLength(title) > MAX_SLIDE_TITLE_CODE_POINTS ||
-      codePointLength(body) > MAX_SLIDE_BODY_CODE_POINTS ||
-      !Array.isArray(value.points) ||
-      value.points.length !== pointCount
+      codePointLength(point) > MAX_SLIDE_POINT_CODE_POINTS ||
+      codePointLength(body) > MAX_SLIDE_BODY_CODE_POINTS
     ) {
       continue;
     }
-    const points: string[] = [];
-    let pointsOk = true;
-    for (const point of value.points) {
-      if (typeof point !== "string") {
-        pointsOk = false;
-        break;
-      }
-      const trimmed = point.trim();
-      if (
-        trimmed === "" ||
-        codePointLength(trimmed) > MAX_SLIDE_POINT_CODE_POINTS
-      ) {
-        pointsOk = false;
-        break;
-      }
-      points.push(trimmed);
-    }
-    if (!pointsOk) {
-      continue;
-    }
-    translations[code] = { title, body, points };
+    translations[code] = { title, point, body };
   }
   const uncertain: string[] = [];
   if (Array.isArray(parsed.uncertain)) {
@@ -434,12 +412,14 @@ export interface OpenRouterClientOptions {
 export class OpenRouterClient implements LlmClient {
   readonly isMock = false;
   readonly model: string;
+  readonly requestedModel: string;
   private readonly apiKey: string;
   private readonly timeoutMs: number;
 
   constructor(options: OpenRouterClientOptions) {
     this.apiKey = options.apiKey;
-    this.model = options.model;
+    this.model = options.model.startsWith("custom:") ? options.model.split(":").slice(2).join(":") : options.model;
+    this.requestedModel = options.model;
     this.timeoutMs = options.timeoutMs ?? LLM_TIMEOUT_MS;
   }
 
@@ -459,7 +439,7 @@ export class OpenRouterClient implements LlmClient {
     const modelOption: Pick<
       LlmModelOption,
       "dataCollection" | "reasoningPolicy"
-    > = getLlmModel(this.model) ?? {
+    > = getLlmModel(this.requestedModel) ?? {
       dataCollection: "deny",
       reasoningPolicy: "default",
     };
@@ -523,7 +503,7 @@ export class OpenRouterClient implements LlmClient {
     const modelOption: Pick<
       LlmModelOption,
       "dataCollection" | "reasoningPolicy"
-    > = getLlmModel(this.model) ?? {
+    > = getLlmModel(this.requestedModel) ?? {
       dataCollection: "deny",
       reasoningPolicy: "default",
     };
@@ -531,8 +511,8 @@ export class OpenRouterClient implements LlmClient {
       theme: request.theme,
       division: request.division,
       title: request.title,
+      point: request.point,
       body: request.body,
-      points: request.points,
       langs: request.langs,
     });
     const body = {
@@ -579,7 +559,7 @@ export class OpenRouterClient implements LlmClient {
       return { translations: {}, uncertain: [], parseFailed: true };
     }
     const requested = request.langs.filter((code) => isLanguageCode(code));
-    return parseSlideModelContent(content, requested, request.points.length);
+    return parseSlideModelContent(content, requested);
   }
 
   // One conversation-session turn (PRD section 7): same
@@ -596,7 +576,7 @@ export class OpenRouterClient implements LlmClient {
     const modelOption: Pick<
       LlmModelOption,
       "dataCollection" | "reasoningPolicy"
-    > = getLlmModel(this.model) ?? {
+    > = getLlmModel(this.requestedModel) ?? {
       dataCollection: "deny",
       reasoningPolicy: "default",
     };

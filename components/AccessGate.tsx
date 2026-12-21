@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 
-import { ShokubaLanding } from "@/components/ShokubaLanding";
+import {
+  GenbaLanding,
+  type LandingDestination,
+} from "@/components/GenbaLanding";
 import { ja } from "@/lib/i18n/ja";
 
 // The API-key gate. The app runs on the operator's own
@@ -16,7 +21,7 @@ import { ja } from "@/lib/i18n/ja";
 // is required either way.
 //
 // Since the home screen was added, this
-// component first shows ShokubaLanding to visitors WITHOUT a stored
+// component first shows GenbaLanding to visitors WITHOUT a stored
 // key — lay users meet an explanation of the app before the key
 // form. The stored-key probe doubles as the skip: a 204 means this
 // browser already holds a key, so the gate appears directly and the
@@ -40,9 +45,15 @@ interface AccessGateProps {
   // resumed the key already stored in this browser (false — the
   // cookie, and its expiry, date from the original paste).
   onVerified: (freshKey: boolean) => void;
+  navigateOnVerified?: boolean;
 }
 
-export function AccessGate({ initialError, onVerified }: AccessGateProps) {
+export function AccessGate({
+  initialError,
+  onVerified,
+  navigateOnVerified = false,
+}: AccessGateProps) {
+  const router = useRouter();
   const [stage, setStage] = useState<"landing" | "gate">(
     initialError ? "gate" : "landing",
   );
@@ -57,6 +68,20 @@ export function AccessGate({ initialError, onVerified }: AccessGateProps) {
   // null while the probe is in flight; true when a key cookie is
   // already stored in this browser.
   const [storedKey, setStoredKey] = useState<boolean | null>(null);
+  // Deep-link destination chosen on the landing (or a valid
+  // ?next=): after verification the operator lands there.
+  // Allowlist only — anything else is ignored (open-redirect
+  // guard).
+  const [destination, setDestination] =
+    useState<LandingDestination>(() => {
+      if (typeof window === "undefined") {
+        return "/chourei";
+      }
+      const next = new URLSearchParams(window.location.search).get("next");
+      return next === "/chourei" || next === "/kyouiku" || next === "/mendan"
+        ? next
+        : "/chourei";
+    });
 
   useEffect(() => {
     let cancelled = false;
@@ -83,8 +108,11 @@ export function AccessGate({ initialError, onVerified }: AccessGateProps) {
 
   if (stage === "landing") {
     return (
-      <ShokubaLanding
-        onStart={() => {
+      <GenbaLanding
+        onStart={(chosen) => {
+          if (chosen) {
+            setDestination(chosen);
+          }
           setStage("gate");
         }}
       />
@@ -111,6 +139,13 @@ export function AccessGate({ initialError, onVerified }: AccessGateProps) {
         body: JSON.stringify(storedKey ? {} : { apiKey: apiKey.trim() }),
       });
       if (response.status === 204) {
+        // Navigate straight to the workspace; onVerified flips
+        // the root page to the landing, so it must not render
+        // first (landing flash, Malik 2026-12-20). The ack is
+        // stored by onVerified before navigation completes.
+        if (navigateOnVerified) {
+          router.push(destination);
+        }
         onVerified(!storedKey);
         return;
       }
@@ -131,20 +166,26 @@ export function AccessGate({ initialError, onVerified }: AccessGateProps) {
   };
 
   return (
-    <section className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col gap-4 p-4">
+    <>
+      <span className="hidden" aria-hidden="true">
+        <Link href="/chourei" prefetch tabIndex={-1} />
+        <Link href="/kyouiku" prefetch tabIndex={-1} />
+        <Link href="/mendan" prefetch tabIndex={-1} />
+      </span>
+    <section className="mx-auto flex h-full min-h-0 w-full max-w-[1600px] flex-col gap-4 bg-[#F6F6F6] p-6 text-[#6B6B6B] lg:px-12">
       <h1 className="text-lg font-bold">{ja.gateTitle}</h1>
-      <div className="grid min-h-0 flex-1 gap-8 lg:grid-cols-2">
+      <div className="grid min-h-0 flex-1 gap-10 lg:grid-cols-[7fr_5fr]">
         {/* Left column: the usage steps and the BYOK note, which
             live here rather than on the home screen. On narrow
             screens they follow the form. */}
-        <div className="order-2 flex min-h-0 flex-col gap-3 overflow-y-auto pr-1 lg:order-1">
+        <div className="order-2 flex min-h-0 flex-col gap-3 pr-1 lg:order-1">
           <h2 className="text-sm font-semibold tracking-widest text-graphite">
             {ja.homeStepsTitle}
           </h2>
           <ol className="flex flex-col gap-2.5">
             {ja.homeSteps.map((step, index) => (
               <li key={step} className="flex items-start gap-2 text-sm">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#ECECEC] text-xs font-bold text-[#6B6B6B] shadow-[0_0_0_1px_#E1E1E1]">
                   {index + 1}
                 </span>
                 <span className="leading-snug">{step}</span>
@@ -152,35 +193,72 @@ export function AccessGate({ initialError, onVerified }: AccessGateProps) {
             ))}
           </ol>
           <p className="text-xs text-graphite">{ja.homeNote}</p>
+          <div className="mt-2 flex flex-col gap-4 rounded-2xl bg-white px-5 py-4 shadow-[0_1px_2px_rgb(89_89_89/0.06),0_0_0_1px_#ECECEC]">
+            <div className="flex flex-col gap-2">
+              <h2 className="text-sm font-[686]">{ja.gateGuideTitle}</h2>
+              <ul className="flex list-disc flex-col gap-1 px-4 text-sm">
+                {ja.gateGuide.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="flex flex-col gap-2">
+              <h2 className="text-sm font-[686]">{ja.gatePrivacyTitle}</h2>
+              <ul className="flex list-disc flex-col gap-1 px-4 text-sm">
+                {ja.gatePrivacyNotes.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
         </div>
         {/* Right column: the guide box, the key form and the
             buttons under it . */}
         <div className="order-1 flex min-h-0 w-full max-w-md flex-col gap-4 lg:order-2 lg:ml-auto">
       <form onSubmit={handleSubmit} className="flex min-h-0 flex-col gap-3">
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm font-[686]">
+            開始するワークスペースを選択してください
+          </p>
+          <p className="text-xs text-graphite">
+            選択しない場合は「朝礼」で開始します。
+          </p>
+        </div>
+        <div
+          role="group"
+          aria-label={ja.genbaTitle}
+          className="grid grid-cols-3 gap-1 rounded-full bg-white p-1 shadow-[0_0_0_1px_#ECECEC]"
+        >
+          {(
+            [
+              ["/chourei", ja.appTitle],
+              ["/kyouiku", ja.kyouikuName],
+              ["/mendan", ja.mendanName],
+            ] as const
+          ).map(([path, label]) => (
+            <button
+              key={path}
+              type="button"
+              aria-pressed={destination === path}
+              onClick={() => {
+                setDestination(path);
+              }}
+              className={`min-h-10 rounded-full text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B] ${
+                destination === path
+                  ? "bg-[#ECECEC] text-[#6B6B6B] shadow-[0_0_0_1px_#D0D0D0]"
+                  : "text-[#6B6B6B] hover:bg-[#F6F6F6]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         {/* ONE merged notices box : the guide and the data-handling explanation
             share a single
             bordered box that scrolls internally (height-capped so
             everything below it rises up the page), while the
             consent sits in its own fixed box under it — the gate
             page itself never scrolls. */}
-        <div className="flex max-h-[36vh] shrink-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-mist bg-white shadow-sm px-4 py-3">
-          <div className="flex flex-col gap-2">
-            <h2 className="text-sm font-semibold">{ja.gateGuideTitle}</h2>
-            <ul className="flex list-disc flex-col gap-1 px-4 text-sm">
-              {ja.gateGuide.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </div>
-          <div className="flex flex-col gap-2">
-            <h2 className="text-sm font-semibold">{ja.gatePrivacyTitle}</h2>
-            <ul className="flex list-disc flex-col gap-1 px-4 text-sm">
-              {ja.gatePrivacyNotes.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
         {/* The consent is FIXED below the scrolling notices
             : it must never
             scroll away, because checking it is what enables the
@@ -263,5 +341,6 @@ export function AccessGate({ initialError, onVerified }: AccessGateProps) {
         </div>
       </div>
     </section>
+    </>
   );
 }

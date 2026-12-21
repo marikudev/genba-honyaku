@@ -1,3 +1,6 @@
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -45,9 +48,9 @@ describe("AccessGate — API key gate", () => {
     stubFetch(401, 204);
     render(<AccessGate onVerified={vi.fn()} />);
     expect(
-      await screen.findByRole("heading", { name: ja.shokubaTitle }),
+      await screen.findByRole("heading", { name: ja.genbaTitle }),
     ).toBeInTheDocument();
-    expect(screen.getByText(ja.shokubaLead)).toBeInTheDocument();
+    expect(screen.getByText(ja.genbaLead)).toBeInTheDocument();
     // Both products are introduced on the landing.
     expect(screen.getByText(ja.choureiTagline)).toBeInTheDocument();
     expect(screen.getByText(ja.mendanName)).toBeInTheDocument();

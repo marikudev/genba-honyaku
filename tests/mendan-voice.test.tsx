@@ -95,10 +95,10 @@ describe("MendanPage voice input", () => {
   it("fills the preview from recognition and translates the final text", async () => {
     render(<MendanPage />);
     fireEvent.change(
-      await screen.findByLabelText(ja.divisionLabel),
+      await screen.findByLabelText(new RegExp(ja.contextDivisionLabel)),
       { target: { value: "組立" } },
     );
-    fireEvent.change(screen.getByLabelText(ja.topicLabel), {
+    fireEvent.change(screen.getByLabelText(new RegExp(ja.topicLabel)), {
       target: { value: "評価面談" },
     });
     fireEvent.click(
@@ -119,7 +119,7 @@ describe("MendanPage voice input", () => {
     }
     fireEvent.click(picker);
     fireEvent.click(
-      screen.getByRole("option", { name: /particle-ai\/particle-1:free/ }),
+      screen.getByRole("option", { name: /nvidia\/nemotron-3-ultra-550b-a55b:free/ }),
     );
     fireEvent.click(
       screen.getByRole("button", { name: ja.sessionStartButton }),
@@ -173,10 +173,10 @@ describe("MendanPage voice input", () => {
     try {
       render(<MendanPage />);
       fireEvent.change(
-        await screen.findByLabelText(ja.divisionLabel),
+        await screen.findByLabelText(new RegExp(ja.contextDivisionLabel)),
         { target: { value: "組立" } },
       );
-      fireEvent.change(screen.getByLabelText(ja.topicLabel), {
+      fireEvent.change(screen.getByLabelText(new RegExp(ja.topicLabel)), {
         target: { value: "評価面談" },
       });
       fireEvent.click(
@@ -198,7 +198,7 @@ describe("MendanPage voice input", () => {
       fireEvent.click(picker);
       fireEvent.click(
         screen.getByRole("option", {
-          name: /particle-ai\/particle-1:free/,
+          name: /nvidia\/nemotron-3-ultra-550b-a55b:free/,
         }),
       );
       fireEvent.click(
@@ -222,10 +222,10 @@ describe("MendanPage voice input", () => {
   it("shows the specific cause when recognition fails", async () => {
     render(<MendanPage />);
     fireEvent.change(
-      await screen.findByLabelText(ja.divisionLabel),
+      await screen.findByLabelText(new RegExp(ja.contextDivisionLabel)),
       { target: { value: "組立" } },
     );
-    fireEvent.change(screen.getByLabelText(ja.topicLabel), {
+    fireEvent.change(screen.getByLabelText(new RegExp(ja.topicLabel)), {
       target: { value: "評価面談" },
     });
     fireEvent.click(
@@ -246,7 +246,7 @@ describe("MendanPage voice input", () => {
     }
     fireEvent.click(picker);
     fireEvent.click(
-      screen.getByRole("option", { name: /particle-ai\/particle-1:free/ }),
+      screen.getByRole("option", { name: /nvidia\/nemotron-3-ultra-550b-a55b:free/ }),
     );
     fireEvent.click(
       screen.getByRole("button", { name: ja.sessionStartButton }),

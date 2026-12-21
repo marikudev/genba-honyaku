@@ -6,8 +6,9 @@ import { AccessGate } from "@/components/AccessGate";
 import { useConfirmDialog } from "@/components/ConfirmDialog";
 import { CardSidebar } from "@/components/CardSidebar";
 import { CardsPrintSheet } from "@/components/CardsPrintSheet";
-import { ContextBar } from "@/components/ContextBar";
+import { ContextBar, DeleteSessionButton } from "@/components/ContextBar";
 import { InputPanel } from "@/components/InputPanel";
+import { ProductSwitcher } from "@/components/ProductSwitcher";
 import { OutputPanel } from "@/components/OutputPanel";
 import { CardEditDialog } from "@/components/CardEditDialog";
 import { useCards } from "@/hooks/useCards";
@@ -112,6 +113,9 @@ export default function ChoureiPage() {
   // The card whose edit dialog is open (title + delete), or
   // null. Saving to a card needs no dialog any more.
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
+  // Save-to-card title dialog: a title is required
+  // (Malik 2026-12-19), so saving asks for it first.
+  const [saveTitle, setSaveTitle] = useState<string | null>(null);
 
   // remove every chourei:* key and reset all state. The
   // logout call is AWAITED before the gate is shown: a
@@ -302,18 +306,25 @@ export default function ChoureiPage() {
     return { ...current, title, ...carried };
   };
 
-  // The カードに保存 button: the current editor content
-  // becomes a new card at once — no dialog, no title yet
-  // (the title is set afterwards from the card's own 編集
-  // dialog). The editor points at the new card from now on.
-  // Nothing valid to save (empty or invalid text) means the
-  // click does nothing; at the list cap the operator is
-  // told instead of the work vanishing silently.
+  // The カードに保存 button opens the title dialog first:
+  // a card title is required （必須）, so the operator
+  // names the card before it exists. Nothing valid to
+  // save (empty or invalid text) means the click does
+  // nothing; at the list cap the operator is told instead
+  // of the work vanishing silently.
   const handleSaveToCard = () => {
     if (!validateSourceText(draft.text).isValid) {
       return;
     }
-    const created = cardsState.addNew(buildSaveData(""));
+    setSaveTitle("");
+  };
+
+  const confirmSaveToCard = () => {
+    if (saveTitle === null || saveTitle.trim() === "") {
+      return;
+    }
+    const created = cardsState.addNew(buildSaveData(saveTitle.trim()));
+    setSaveTitle(null);
     if (created === null) {
       void askNotify(ja.cardsLimitMessage);
       return;
@@ -501,7 +512,7 @@ export default function ChoureiPage() {
   // 翻訳済み and cannot send a second request for the same
   // input. Since the result must also come from the
   // currently selected model: after switching models the
-  // button returns to 翻訳する so the operator can
+  // button returns to 翻訳 so the operator can
   // re-translate with the new model.
   const allVisibleCovered =
     applicableResult !== null &&
@@ -521,56 +532,20 @@ export default function ChoureiPage() {
 
   return (
     <>
-    <div className="flex min-h-0 flex-1 flex-col print:hidden">
-      <ContextBar
-        model={draft.model}
-        onModelChange={draft.setModel}
-        paidDisabled={paidBlocked}
-        division={draft.division}
-        topic={draft.topic}
-        onDivisionChange={draft.setDivision}
-        onTopicChange={draft.setTopic}
-        onDeleteSession={handleDeleteSession}
-        sessionWarning={session.sessionWarning}
-        usageParts={meter.usageParts}
-      />
-      {freeModelActive ? (
-        <p className="px-3 py-1.5 text-[13px] font-semibold text-red-700">
-          ⚠ {ja.freeModelWarning}
-        </p>
-      ) : null}
-      {cardsState.storageError ? (
-        <p role="alert" className="bg-red-100 px-4 py-2 text-sm font-semibold text-red-800">
-          {ja.storageErrorMessage}
-        </p>
-      ) : null}
-      {translation.translateError ? (
-        <p role="alert" className="bg-red-100 px-4 py-2 text-sm font-semibold text-red-800">
-          {translation.translateError}
-        </p>
-      ) : null}
-      {meter.usageExhausted ? (
-        <p role="alert" className="bg-red-100 px-4 py-2 text-sm font-semibold text-red-800">
-          {ja.errors.credits_or_quota}
-        </p>
-      ) : null}
-      {(meter.creditFloorHit || translation.paidLocked) &&
-      !freeModelActive ? (
-        <p className="bg-coal px-4 py-2 text-sm font-semibold text-white">
-          ⚠ {ja.creditFloorNotice}
-        </p>
-      ) : null}
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 lg:flex-row lg:overflow-hidden">
-        {/* Left column : the input composer, then the card
-            sidebar with the save button and the card utility
-            controls — so on the big chourei monitor the
-            translations get the whole right side, stacked
-            full-width. In display mode (sidebarHidden) the
-            whole column gives way to the narrow card rail:
-            the panels take the freed width and any card can
-            still be loaded by number. The rail's top button
-            brings the input column back. */}
+    {/* Tahap C1 shell: the old top navbar is gone. The
+        sidebar is a white surface on the #F6F6F6 workspace,
+        separated by a soft ring/shadow instead of a dark
+        border; the header row carries the Genba wordmark,
+        the product dropdown beside it, and the collapse
+        icon at the right end — one row, as locked. The old
+        contents move into the shell as they were (context
+        controls, composer, card sidebar). In display mode
+        (sidebarHidden) the shell becomes the 68px collapsed
+        rail (Tahap C4): compact logo, expand control,
+        product icons with tooltips, card numbers. */}
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#F6F6F6] print:hidden lg:flex-row lg:overflow-hidden">
         {draft.sidebarHidden ? (
+          <div className="flex w-[68px] shrink-0 bg-white px-2 py-3 shadow-[0_0_0_1px_#ECECEC,4px_0_16px_rgb(89_89_89/0.05)] lg:min-h-0">
           <CardSidebar
             variant="rail"
             cards={cardsState.cards}
@@ -595,8 +570,61 @@ export default function ChoureiPage() {
               draft.setSidebarHidden(false);
             }}
           />
+          </div>
         ) : (
-          <div className="flex shrink-0 flex-col gap-3 lg:min-h-0 lg:w-[380px]">
+          <div className="flex shrink-0 flex-col gap-4 bg-white px-6 py-4 shadow-[0_0_0_1px_#ECECEC,4px_0_16px_rgb(89_89_89/0.05)] lg:min-h-0 lg:w-[clamp(320px,31vw,380px)]">
+            <header className="flex items-center gap-2">
+              <div
+                aria-label="Genba 翻訳"
+                className="flex shrink-0 items-baseline gap-1.5 leading-none font-[686] text-[#6B6B6B]"
+              >
+                <span
+                  className="text-[20px]"
+                  style={{
+                    fontFamily:
+                      "var(--font-google-sans), var(--font-noto-jp), sans-serif",
+                  }}
+                >
+                  Genba
+                </span>
+                <span className="text-[20px]">翻訳</span>
+              </div>
+              <ProductSwitcher current="chourei" variant="sidebar" />
+              <button
+                type="button"
+                onClick={() => {
+                  draft.setSidebarHidden(true);
+                }}
+                aria-label={ja.sidebarHideLabel}
+                title={ja.sidebarHideLabel}
+                className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-sm text-[#6B6B6B] hover:bg-[#ECECEC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6B6B6B]"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-5 w-5"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <path d="M9.5 4v16" />
+                </svg>
+              </button>
+            </header>
+            <ContextBar
+              model={draft.model}
+              onModelChange={draft.setModel}
+              paidDisabled={paidBlocked}
+              division={draft.division}
+              topic={draft.topic}
+              onDivisionChange={draft.setDivision}
+              onTopicChange={draft.setTopic}
+              sessionWarning={session.sessionWarning}
+              usageParts={meter.usageParts}
+            />
             <InputPanel
               text={draft.text}
               onTextChange={draft.setText}
@@ -637,10 +665,43 @@ export default function ChoureiPage() {
               onHideSidebar={() => {
                 draft.setSidebarHidden(true);
               }}
+              showHideControl={false}
+              bottomLeft={
+                <DeleteSessionButton
+                  onDeleteSession={handleDeleteSession}
+                />
+              }
             />
           </div>
         )}
 
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-3 lg:overflow-hidden">
+      {freeModelActive ? (
+        <p className="px-1 text-sm font-semibold text-red-700">
+          ⚠ {ja.freeModelWarning}
+        </p>
+      ) : null}
+      {cardsState.storageError ? (
+        <p role="alert" className="bg-red-100 px-4 py-2 text-sm font-semibold text-red-800">
+          {ja.storageErrorMessage}
+        </p>
+      ) : null}
+      {translation.translateError ? (
+        <p role="alert" className="bg-red-100 px-4 py-2 text-sm font-semibold text-red-800">
+          {translation.translateError}
+        </p>
+      ) : null}
+      {meter.usageExhausted ? (
+        <p role="alert" className="bg-red-100 px-4 py-2 text-sm font-semibold text-red-800">
+          {ja.errors.credits_or_quota}
+        </p>
+      ) : null}
+      {(meter.creditFloorHit || translation.paidLocked) &&
+      !freeModelActive ? (
+        <p className="rounded-sm bg-[#ECECEC] px-4 py-2 text-sm font-semibold text-[#6B6B6B] shadow-[0_0_0_1px_#E1E1E1]">
+          ⚠ {ja.creditFloorNotice}
+        </p>
+      ) : null}
         <section className="flex min-w-0 flex-1 flex-col gap-3 lg:min-h-0">
           {/* The model's uncertainty list sits ABOVE the
               panels, at the top of the panel column: the operator is meant to notice it first and
@@ -713,13 +774,64 @@ export default function ChoureiPage() {
             </p>
           ) : null}
           {applicableResult && applicableResult.glossarySkipped > 0 ? (
-            <p className="text-sm text-coal">
+            <p className="text-sm text-graphite">
               {ja.glossarySkippedNotice}
             </p>
           ) : null}
         </section>
       </div>
 
+      {saveTitle !== null ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgb(89_89_89/0.35)] p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={ja.titleLabel}
+            className="w-full max-w-md rounded-2xl bg-white p-4 text-[#6B6B6B] shadow-[0_8px_24px_rgb(89_89_89/0.12),0_0_0_1px_#ECECEC]"
+          >
+            <label className="flex flex-col gap-1 text-sm">
+              {ja.titleLabel}
+              <input
+                type="text"
+                value={saveTitle}
+                autoFocus
+                maxLength={20}
+                onChange={(event) => {
+                  setSaveTitle(event.target.value);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    confirmSaveToCard();
+                  }
+                  if (event.key === "Escape") {
+                    setSaveTitle(null);
+                  }
+                }}
+                className="field"
+              />
+            </label>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSaveTitle(null);
+                }}
+                className="btn-secondary"
+              >
+                {ja.cancelButton}
+              </button>
+              <button
+                type="button"
+                disabled={saveTitle.trim() === ""}
+                onClick={confirmSaveToCard}
+                className="btn-primary"
+              >
+                {ja.saveConfirmButton}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {editingCard !== null ? (
         <CardEditDialog
           defaultTitle={editingCard.title}

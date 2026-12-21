@@ -65,10 +65,10 @@ describe("MendanPage", () => {
     });
     expect(startButton).toBeDisabled();
 
-    fireEvent.change(screen.getByLabelText(ja.divisionLabel), {
+    fireEvent.change(screen.getByLabelText(new RegExp(ja.contextDivisionLabel)), {
       target: { value: "組立" },
     });
-    fireEvent.change(screen.getByLabelText(ja.topicLabel), {
+    fireEvent.change(screen.getByLabelText(new RegExp(ja.topicLabel)), {
       target: { value: "評価面談" },
     });
     fireEvent.click(
@@ -92,7 +92,7 @@ describe("MendanPage", () => {
     fireEvent.click(picker);
     fireEvent.click(
       screen.getByRole("option", {
-        name: /particle-ai\/particle-1:free/,
+        name: /nvidia\/nemotron-3-ultra-550b-a55b:free/,
       }),
     );
     expect(startButton).not.toBeDisabled();
@@ -122,6 +122,46 @@ describe("MendanPage", () => {
     );
     expect(
       await screen.findByText("Hasil terjemahan sesi"),
+    ).toBeInTheDocument();
+  });
+
+  it("renders the sidebar shell without upload/download", async () => {
+    render(<MendanPage />);
+    expect(
+      await screen.findByRole("button", { name: ja.mendanName }),
+    ).toBeInTheDocument();
+    // Context fields live in the sidebar with inline labels.
+    expect(
+      screen.getByLabelText(new RegExp(ja.contextDivisionLabel)),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(ja.sessionWorkerLangLabel),
+    ).toBeInTheDocument();
+    // Bottom row is delete-session only (Malik 2026-12-17):
+    // Mendan has no upload/download function.
+    expect(
+      screen.getByRole("button", { name: ja.deleteSessionButton }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ja.importButton })).toBeNull();
+    expect(screen.queryByRole("button", { name: ja.exportButton })).toBeNull();
+
+    // Collapsing shows the rail with product icons in
+    // 朝礼・教育・面談 order, 面談 active.
+    fireEvent.click(
+      screen.getByRole("button", { name: ja.sidebarHideLabel }),
+    );
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/chourei",
+      "/kyouiku",
+      "/mendan",
+    ]);
+    expect(links[2]).toHaveAttribute("aria-current", "page");
+    fireEvent.click(
+      screen.getByRole("button", { name: ja.sidebarShowLabel }),
+    );
+    expect(
+      screen.getByLabelText(new RegExp(ja.contextDivisionLabel)),
     ).toBeInTheDocument();
   });
 
