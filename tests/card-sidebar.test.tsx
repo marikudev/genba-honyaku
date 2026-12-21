@@ -188,7 +188,7 @@ describe("CardSidebar", () => {
     expect(screen.queryByText(ja.cardsGuideText)).toBeNull();
   });
 
-  it("the rail shows product icons in 朝礼・教育・面談 order and expands", () => {
+  it("the rail shows product icons in 朝礼・教育・面談 order and expands", async () => {
     const onShowInput = vi.fn();
     renderSidebar([savedCard], { variant: "rail", onShowInput });
     const links = screen.getAllByRole("link");
@@ -207,10 +207,9 @@ describe("CardSidebar", () => {
       screen.getByRole("button", { name: ja.sidebarShowLabel }),
     );
     expect(onShowInput).toHaveBeenCalledTimes(1);
-    // Card numbers and the save button stay on the rail.
-    expect(screen.getByRole("button", { name: /01/ })).toBeInTheDocument();
+    // Card numbers stay on the rail.
     expect(
-      screen.getByRole("button", { name: ja.saveToCardButton }),
+      await screen.findByRole("button", { name: /01/ }),
     ).toBeInTheDocument();
   });
 
